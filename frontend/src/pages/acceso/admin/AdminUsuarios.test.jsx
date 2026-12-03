@@ -2,12 +2,12 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminUsuarios from "./AdminUsuarios.jsx";
-import { iniciarSesion } from "../../../auth/auth.js";
 import {
   cambiarEstado,
   eliminarUsuario,
   listarUsuarios,
 } from "../../../services/usuariosService.js";
+import { SESIONES, entrarComo } from "../../../test/apiFalsa.js";
 
 vi.mock("../../../services/usuariosService.js", () => ({
   listarUsuarios: vi.fn(),
@@ -48,7 +48,7 @@ describe("AdminUsuarios", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     listarUsuarios.mockResolvedValue(usuarios);
-    iniciarSesion("admin@nutrivida.cl", "Admin2026!");
+    entrarComo(SESIONES.ADMIN);
   });
 
   it("desactiva un usuario solo después de confirmar en el diálogo", async () => {

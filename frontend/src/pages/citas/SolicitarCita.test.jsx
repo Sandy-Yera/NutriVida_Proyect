@@ -1,16 +1,29 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import SolicitarCita from "./SolicitarCita.jsx";
-import { iniciarSesion } from "../../auth/auth.js";
-import { crear } from "../../data/citasData.js";
 import { guardarReserva } from "../../data/reservaData.js";
 import { aFechaIso } from "../../utils/formato.js";
+import { SESIONES, backendCompleto, entrarComo } from "../../test/apiFalsa.js";
+
+// Microservicios falsos (lecturas + ms-citas con estado). Los datos de prueba se preparan
+// directo en el backend falso, como un INSERT en la base de prueba.
+let ms;
+beforeEach(() => {
+  ms = backendCompleto();
+});
+const crear = (...args) => ms.citas.crear(...args);
 
 afterEach(() => sessionStorage.clear());
 
-function entrarComo(correo) {
-  iniciarSesion(correo, "Paciente2026!");
+const PACIENTES = {
+  "ana.perez@correo.cl": SESIONES.PACIENTE_102,
+  "javiera.soto@correo.cl": SESIONES.PACIENTE,
+  "tomas.h@correo.cl": SESIONES.PACIENTE_101,
+};
+
+function entrarConCorreo(correo) {
+  entrarComo(PACIENTES[correo]);
 }
 
 function renderizar(ruta = "/citas/solicitar") {
@@ -36,7 +49,7 @@ const continuar = () => screen.getByRole("button", { name: "Continuar" });
 
 describe("SolicitarCita (S-03)", () => {
   it("parte en el paso 1, sin talleres, y no avanza hasta elegir un servicio (RN-15, RN-17)", async () => {
-    entrarComo("ana.perez@correo.cl");
+    entrarConCorreo("ana.perez@correo.cl");
     renderizar();
 
     expect(await screen.findByRole("heading", { name: "Paso 1: Servicio" })).toBeInTheDocument();
@@ -53,7 +66,7 @@ describe("SolicitarCita (S-03)", () => {
   });
 
   it("con ?servicio y ?nutricionista salta al paso 3 (RN-17)", async () => {
-    entrarComo("ana.perez@correo.cl");
+    entrarConCorreo("ana.perez@correo.cl");
     renderizar("/citas/solicitar?servicio=CN001&nutricionista=NUT003");
 
     expect(
@@ -63,7 +76,7 @@ describe("SolicitarCita (S-03)", () => {
   });
 
   it("ignora un servicio de la URL que no se agenda aquí, con un aviso (RN-15)", async () => {
-    entrarComo("ana.perez@correo.cl");
+    entrarConCorreo("ana.perez@correo.cl");
     renderizar("/citas/solicitar?servicio=TG001");
 
     expect(await screen.findByText(/no se agenda aquí/)).toHaveAttribute("role", "status");
@@ -71,21 +84,21 @@ describe("SolicitarCita (S-03)", () => {
   });
 
   it("deshabilita la teleconsulta sin una atención presencial previa (RN-16)", async () => {
-    entrarComo("ana.perez@correo.cl");
+    entrarConCorreo("ana.perez@correo.cl");
     renderizar();
 
     expect(await screen.findByLabelText("Teleconsulta nutricional")).toBeDisabled();
   });
 
   it("habilita la teleconsulta a quien ya tuvo una atención presencial (RN-16)", async () => {
-    entrarComo("javiera.soto@correo.cl");
+    entrarConCorreo("javiera.soto@correo.cl");
     renderizar();
 
     expect(await screen.findByLabelText("Teleconsulta nutricional")).toBeEnabled();
   });
 
   it("rechaza una fecha pasada (RN-13)", async () => {
-    entrarComo("ana.perez@correo.cl");
+    entrarConCorreo("ana.perez@correo.cl");
     renderizar("/citas/solicitar?servicio=CN002&nutricionista=NUT003");
 
     fireEvent.change(await screen.findByLabelText("Fecha"), { target: { value: "2000-01-01" } });
@@ -104,7 +117,7 @@ describe("SolicitarCita (S-03)", () => {
       hora: "09:00",
       motivo: "Control mensual de peso",
     });
-    entrarComo("ana.perez@correo.cl");
+    entrarConCorreo("ana.perez@correo.cl");
     renderizar("/citas/solicitar?servicio=CN002&nutricionista=NUT003");
 
     fireEvent.change(await screen.findByLabelText("Fecha"), { target: { value: fecha } });
@@ -115,7 +128,7 @@ describe("SolicitarCita (S-03)", () => {
 
   it("recorre fecha, hora y motivo, y va al pago con la reserva guardada (RN-14, RN-17)", async () => {
     const fecha = diaHabilLejano();
-    entrarComo("ana.perez@correo.cl");
+    entrarConCorreo("ana.perez@correo.cl");
     renderizar("/citas/solicitar?servicio=CN001&nutricionista=NUT003");
 
     fireEvent.change(await screen.findByLabelText("Fecha"), { target: { value: fecha } });
@@ -146,7 +159,7 @@ describe("SolicitarCita (S-03)", () => {
   });
 
   it("al recargar (F5) retoma la reserva guardada en el mismo paso (RN-17)", async () => {
-    entrarComo("ana.perez@correo.cl");
+    entrarConCorreo("ana.perez@correo.cl");
     guardarReserva("U102", { servicioCodigo: "CN002", nutricionistaId: "NUT003", paso: 2 });
     renderizar();
 

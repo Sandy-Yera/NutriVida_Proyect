@@ -2,9 +2,17 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it } from "vitest";
 import AdminCitas from "./AdminCitas.jsx";
-import { iniciarSesion } from "../../../auth/auth.js";
-import { cambiarEstado } from "../../../data/citasData.js";
-import { actualizar as actualizarPago, crear as crearPago } from "../../../data/pagosData.js";
+import { SESIONES, backendCompleto, entrarComo } from "../../../test/apiFalsa.js";
+
+// Microservicios falsos (lecturas + ms-citas con estado). Los datos de prueba se preparan
+// directo en el backend falso, como un INSERT en la base de prueba.
+let ms;
+beforeEach(() => {
+  ms = backendCompleto();
+});
+const cambiarEstado = (...args) => ms.citas.cambiarEstado(...args);
+const actualizarPago = (...args) => ms.pagos.actualizar(...args);
+const crearPago = (...args) => ms.pagos.crear(...args);
 
 // Semilla: C0001 a C0005, cada una con su pago APROBADO (25.000 o 35.000). Total: $145.000.
 function renderizar() {
@@ -18,7 +26,7 @@ function renderizar() {
 const filasDeLaTabla = () => screen.getAllByRole("row").slice(1);
 
 beforeEach(() => {
-  iniciarSesion("admin@nutrivida.cl", "Admin2026!");
+  entrarComo(SESIONES.ADMIN);
 });
 
 describe("AdminCitas (S-08)", () => {

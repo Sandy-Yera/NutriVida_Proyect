@@ -5,13 +5,10 @@ import ResumenCita from "../../components/citas/ResumenCita.jsx";
 import { obtenerSesion } from "../../auth/auth.js";
 import { borrarReserva, guardarReserva, leerReserva } from "../../data/reservaData.js";
 import {
-  crearCita,
   horariosDisponibles,
   pagarYCrearCita,
   puedeAgendarTeleconsulta,
 } from "../../services/citasService.js";
-import { usarApi } from "../../services/http.js";
-import { procesarPago, reembolsarPagoSinCita } from "../../services/pagosService.js";
 import { obtenerNutricionista, obtenerServicio } from "../../services/serviciosService.js";
 import { primerPasoIncompleto, validarFechaCita, validarMotivo } from "../../utils/citas.js";
 
@@ -22,7 +19,7 @@ const esPresencial = (servicio) => servicio.modalidad.startsWith("Presencial");
 const CAMPOS_TARJETA = ["titular", "numero", "vencimiento", "cvv"];
 
 // Antes de cobrar se revisa que la reserva siga siendo válida (RN-10 a RN-14 y RN-16).
-// Así no se cobra una reserva que crearCita rechazaría. Devuelve "" si está todo bien.
+// Así no se intenta cobrar una reserva que ms-citas rechazaría. Devuelve "" si está todo bien.
 async function revisarReserva(reserva, servicio, nutricionista, pacienteId) {
   if (!servicio || !servicio.activo) return "El servicio elegido ya no está disponible.";
   if (!nutricionista) return "El nutricionista elegido no existe.";
@@ -61,8 +58,9 @@ export default function Pago() {
         const problema = await revisarReserva(reserva, servicio, nutricionista, sesion.id);
         if (vigente) setCarga({ servicio, nutricionista, problema });
       })
-      .catch(() => {
-        if (vigente) setCarga({ problema: "No pudimos cargar tu solicitud. Intenta de nuevo." });
+      .catch((error) => {
+        // Sin conexión: "No se pudo conectar con el servidor." Nunca datos locales.
+        if (vigente) setCarga({ problema: error.message || "No pudimos cargar tu solicitud." });
       });
     return () => {
       vigente = false;
@@ -74,11 +72,15 @@ export default function Pago() {
     navigate("/citas/solicitar");
   }
 
-  // Modo API (R9): una sola llamada. ms-citas valida, cobra y crea en una transacción, así que
-  // no puede quedar un pago aprobado sin cita y no hace falta el reembolso del modo local.
-  async function pagarEnApi(datosTarjeta) {
+  // R9: una sola llamada. ms-citas valida, cobra y crea la cita en una transacción, así que no
+  // puede quedar un pago aprobado sin cita. Si ms-citas no responde, se muestra el error.
+  async function pagar(datosTarjeta) {
+    setProcesando(true);
+    setErrores({});
+    setErrorGeneral("");
     try {
       const resultado = await pagarYCrearCita({ reserva, tarjeta: datosTarjeta });
+      // RN-22: rechazado → pantalla de error; la reserva sigue guardada para reintentar.
       if (!resultado.aprobado) {
         navigate("/citas/pago/error", { state: { motivo: resultado.motivo } });
         return;
@@ -89,57 +91,6 @@ export default function Pago() {
       const deTarjeta = Object.keys(error.errores ?? {}).some((c) => CAMPOS_TARJETA.includes(c));
       if (deTarjeta) setErrores(error.errores);
       else setErrorGeneral(`${error.message} No se hizo ningún cobro.`);
-      setProcesando(false);
-    }
-  }
-
-  async function pagar(datosTarjeta) {
-    setProcesando(true);
-    setErrores({});
-    setErrorGeneral("");
-    if (usarApi()) return pagarEnApi(datosTarjeta);
-    let resultado;
-    try {
-      resultado = await procesarPago({ ...datosTarjeta, monto: carga.servicio.precio });
-    } catch (error) {
-      if (error.errores) setErrores(error.errores);
-      else setErrorGeneral(error.message);
-      setProcesando(false);
-      return;
-    }
-
-    // RN-22: rechazado → pantalla de error; la reserva sigue en nv_reserva para reintentar.
-    if (resultado.estado !== "APROBADO") {
-      navigate("/citas/pago/error", { state: { motivo: resultado.motivo } });
-      return;
-    }
-
-    // RN-03 y RN-35: la cita nace PENDIENTE con el pago aprobado.
-    try {
-      const cita = await crearCita({
-        pacienteId: sesion.id,
-        servicioCodigo: reserva.servicioCodigo,
-        nutricionistaId: reserva.nutricionistaId,
-        fecha: reserva.fecha,
-        hora: reserva.hora,
-        motivo: reserva.motivo,
-        pagoId: resultado.pagoId,
-      });
-      borrarReserva();
-      navigate(`/citas/pago/exito/${cita.id}`, { replace: true });
-    } catch (error) {
-      // El pago se aprobó, pero la cita no se pudo crear: se devuelve el dinero.
-      let reembolsado = true;
-      try {
-        await reembolsarPagoSinCita(resultado.pagoId);
-      } catch {
-        reembolsado = false;
-      }
-      setErrorGeneral(
-        reembolsado
-          ? `${error.message} No se hizo ningún cobro: el pago quedó reembolsado.`
-          : `${error.message} Tu pago ${resultado.pagoId} quedó aprobado sin cita: llama a la clínica.`,
-      );
       setProcesando(false);
     }
   }

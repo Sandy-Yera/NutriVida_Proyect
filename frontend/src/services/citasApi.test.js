@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iniciarSesion } from "../auth/auth.js";
 import {
   cambiarEstado,
-  crearCita,
   estadisticas,
   horariosDisponibles,
   listarCitas,
@@ -11,14 +9,11 @@ import {
   proximasHorasLibres,
   reprogramarCita,
 } from "./citasService.js";
-import { guardarToken, usarApi } from "./http.js";
-import { listarPagos, obtenerPago, procesarPago } from "./pagosService.js";
+import { listarPagos, obtenerPago } from "./pagosService.js";
+import { SESIONES, entrarComo, sinServidor } from "../test/apiFalsa.js";
 
-// R9: los services de citas y pagos en modo API (VITE_API_MODE=api), contra un ms-citas
-// simulado con fetch. Las demás pruebas de Vitest siguen en modo local sin cambios.
-// El token es el del login real (G-32): entrar() lo deja guardado como lo haría Login.jsx.
-
-const tokenDe = (sub) => `x.${btoa(JSON.stringify({ sub, rol: "X" }))}.firma`;
+// R9: los services de citas y pagos contra un ms-citas simulado con fetch. El token es el del
+// login real (G-32): entrarComo() lo deja guardado como lo haría Login.jsx.
 
 const CITA = {
   id: "C0006",
@@ -59,15 +54,7 @@ function llamadas() {
 
 const aApi = () => llamadas();
 
-// Sesión de EP2 más el token que guardaría el login real.
-function entrar(correo, clave) {
-  const resultado = iniciarSesion(correo, clave);
-  guardarToken(tokenDe(resultado.usuario.id));
-  return resultado;
-}
-
 beforeEach(() => {
-  vi.stubEnv("VITE_API_MODE", "api");
   rutas = {};
   fetchMock = vi.fn(async (url, opciones) => {
     const clave = `${opciones?.method ?? "GET"} ${url.split("?")[0]}`;
@@ -81,39 +68,34 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
-describe("modo API: token del login", () => {
-  it("usarApi() responde true con VITE_API_MODE=api", () => {
-    expect(usarApi()).toBe(true);
-  });
-
+describe("API: token del login", () => {
   it("usa el token guardado por el login y no pide /api/dev/token", async () => {
-    entrar("javiera.soto@correo.cl", "Paciente2026!");
+    entrarComo(SESIONES.PACIENTE);
     rutas["GET /api/citas/mias"] = [200, [CITA]];
 
     await listarCitas({ pacienteId: "U100" });
 
     expect(llamadas().map((l) => l.url)).toEqual(["/api/citas/mias"]);
-    expect(llamadas()[0].token).toBe(`Bearer ${tokenDe("U100")}`);
+    expect(llamadas()[0].token).toBe(`Bearer ${localStorage.getItem("tokenSesion")}`);
   });
 });
 
-describe("modo API: citasService", () => {
+describe("API: citasService", () => {
   it("cada rol lista por su ruta del contrato §6 y se aplican los mismos filtros", async () => {
     rutas["GET /api/citas/mias"] = [200, [CITA, { ...CITA, id: "C0007", estado: "CANCELADA" }]];
     rutas["GET /api/citas/agenda"] = [200, [CITA]];
     rutas["GET /api/citas"] = [200, [CITA]];
 
-    entrar("javiera.soto@correo.cl", "Paciente2026!");
+    entrarComo(SESIONES.PACIENTE);
     expect(await listarCitas({ pacienteId: "U100", estado: "PENDIENTE" })).toEqual([CITA]);
 
-    entrar("cfuentes@nutrivida.cl", "Nutri2026!");
+    entrarComo(SESIONES.NUTRICIONISTA);
     await listarCitas({ nutricionistaId: "NUT001", desde: "2026-11-23", hasta: "2026-11-29" });
 
-    entrar("recepcion@nutrivida.cl", "Recepcion2026!");
+    entrarComo(SESIONES.SECRETARIA);
     await listarCitas({ estado: "PENDIENTE" });
 
     expect(aApi().map((l) => l.url)).toEqual([
@@ -123,8 +105,8 @@ describe("modo API: citasService", () => {
     ]);
   });
 
-  it("obtenerCita devuelve null con 404, como en modo local", async () => {
-    entrar("recepcion@nutrivida.cl", "Recepcion2026!");
+  it("obtenerCita devuelve null con 404", async () => {
+    entrarComo(SESIONES.SECRETARIA);
     rutas["GET /api/citas/C0006"] = [200, CITA];
 
     expect(await obtenerCita("C0006")).toEqual(CITA);
@@ -132,7 +114,7 @@ describe("modo API: citasService", () => {
   });
 
   it("pagarYCrearCita: una sola llamada con la reserva y la tarjeta; 201 → aprobado", async () => {
-    entrar("javiera.soto@correo.cl", "Paciente2026!");
+    entrarComo(SESIONES.PACIENTE);
     rutas["POST /api/citas"] = [201, CITA];
     const reserva = {
       servicioCodigo: "CN002",
@@ -163,7 +145,7 @@ describe("modo API: citasService", () => {
   });
 
   it("pagarYCrearCita: 402 → { aprobado: false, motivo }; 409 se lanza con su campo", async () => {
-    entrar("javiera.soto@correo.cl", "Paciente2026!");
+    entrarComo(SESIONES.PACIENTE);
     const reserva = {
       servicioCodigo: "CN002",
       nutricionistaId: "NUT001",
@@ -192,7 +174,7 @@ describe("modo API: citasService", () => {
   });
 
   it("cambiarEstado y reprogramarCita mandan solo el dato que cambia: el usuario sale del token", async () => {
-    entrar("recepcion@nutrivida.cl", "Recepcion2026!");
+    entrarComo(SESIONES.SECRETARIA);
     rutas["PATCH /api/citas/C0006/estado"] = [200, { ...CITA, estado: "CONFIRMADA" }];
     rutas["PATCH /api/citas/C0006/reprogramar"] = [200, { ...CITA, hora: "11:00" }];
 
@@ -224,22 +206,28 @@ describe("modo API: citasService", () => {
   });
 
   it("estadisticas va a /api/citas/estadisticas con el período", async () => {
-    entrar("admin@nutrivida.cl", "Admin2026!");
+    entrarComo(SESIONES.ADMIN);
     rutas["GET /api/citas/estadisticas"] = [200, { total: 0 }];
 
     expect(await estadisticas("2026-11-01", "2026-11-30")).toEqual({ total: 0 });
     expect(aApi()[0].url).toBe("/api/citas/estadisticas?desde=2026-11-01&hasta=2026-11-30");
   });
 
-  it("crearCita por separado no existe en modo API (pago y cita van juntos)", async () => {
-    await expect(crearCita({ pagoId: "P0006" })).rejects.toMatchObject({ estado: 409 });
-    expect(fetchMock).not.toHaveBeenCalled();
+  it("si ms-citas no responde, las citas informan el error y no se inventan datos", async () => {
+    entrarComo(SESIONES.PACIENTE);
+    sinServidor();
+    await expect(listarCitas({ pacienteId: "U100" })).rejects.toMatchObject({
+      codigo: "SIN_CONEXION",
+    });
+    await expect(horariosDisponibles("NUT001", "2026-11-25")).rejects.toMatchObject({
+      codigo: "SIN_CONEXION",
+    });
   });
 });
 
-describe("modo API: pagosService", () => {
+describe("API: pagosService", () => {
   it("comprobante y lista del admin se leen de ms-citas", async () => {
-    entrar("admin@nutrivida.cl", "Admin2026!");
+    entrarComo(SESIONES.ADMIN);
     rutas["GET /api/pagos/P0006"] = [200, { id: "P0006", citaId: "C0006" }];
     rutas["GET /api/pagos"] = [200, []];
 
@@ -247,9 +235,5 @@ describe("modo API: pagosService", () => {
     expect(await obtenerPago("P9999")).toBeNull();
     await listarPagos({ citaIds: ["C0001", "C0006"] });
     expect(aApi().at(-1).url).toBe("/api/pagos?citaIds=C0001%2CC0006");
-  });
-
-  it("procesarPago no existe en modo API", async () => {
-    await expect(procesarPago({ numero: "4242" })).rejects.toMatchObject({ estado: 409 });
   });
 });

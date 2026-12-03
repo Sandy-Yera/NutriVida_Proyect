@@ -6,10 +6,8 @@ import java.time.LocalTime;
 import java.util.List;
 
 /**
- * ms-clinica simulado con las semillas de EP2 (frontend/src/data/semillas/nutricionistas.js y
- * servicios.js), los mismos datos que cargará database/03_clinica.sql. Se usa en las pruebas,
- * al correr ms-citas solo desde el IDE y como plan B si los endpoints de Catalina (C-31) se
- * atrasan (riesgo del roadmap). Si cambian las semillas de EP2, hay que cambiarlas aquí también.
+ * Doble de prueba de ms-clinica con las semillas de EP2 (las mismas de database/03_clinica.sql).
+ * Solo existe en src/test: la app siempre llama a ms-clinica por HTTP.
  */
 public class ClinicaSimulada implements ClinicaClient {
 

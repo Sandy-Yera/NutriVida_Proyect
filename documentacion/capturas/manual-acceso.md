@@ -1,6 +1,6 @@
 # Manual de uso · Módulo de acceso (EP3)
 
-Responsable: Gabriel. Capturas con la app en Docker y en modo API (`VITE_API_MODE=api`): lo que se ve viene de ms-usuarios y de MySQL, no del `localStorage` de EP2.
+Responsable: Gabriel. Capturas con la app en Docker: lo que se ve viene de ms-usuarios y de MySQL (el frontend no tiene datos locales).
 
 > **Pendiente:** las imágenes se guardan en `documentacion/capturas/acceso/` con el nombre que indica cada sección. La lista completa está en la sección 7.
 

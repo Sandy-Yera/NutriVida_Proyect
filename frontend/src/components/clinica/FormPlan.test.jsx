@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import FormPlan from "./FormPlan.jsx";
-import { planesSemilla } from "../../data/semillas/fichas.js";
+import { planesSemilla } from "../../test/datos/fichas.js";
 
 describe("FormPlan", () => {
   it("con kcal fuera de rango y una comida vacía muestra los errores y no llama a onGuardar", () => {

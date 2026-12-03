@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { iniciarSesion, ingresar, rutaInicioPorRol } from "../../auth/auth.js";
-import { usarApi } from "../../services/http.js";
+import { ingresar, rutaInicioPorRol } from "../../auth/auth.js";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -29,11 +28,7 @@ export default function Login() {
       setError("Debe completar correo y contraseña.");
       return;
     }
-    // Modo local: el login de EP2, síncrono. Modo API: POST /api/auth/login (G-32).
-    if (!usarApi()) {
-      terminar(iniciarSesion(correo, clave));
-      return;
-    }
+    // POST /api/auth/login (G-32): la cuenta se valida en ms-usuarios.
     setEnviando(true);
     ingresar(correo, clave).then(terminar);
   }

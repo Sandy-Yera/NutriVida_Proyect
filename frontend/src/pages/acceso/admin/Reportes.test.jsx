@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Reportes from "./Reportes.jsx";
 import { estadisticas } from "../../../services/citasService.js";
 import { listarNutricionistas } from "../../../services/serviciosService.js";
@@ -27,8 +27,16 @@ function tablaDe(titulo) {
 
 describe("Reportes", () => {
   beforeEach(() => {
+    // Reloj fijo (solo Date): el rango por defecto son los 3 meses antes de "hoy", así el
+    // cambio a 2026-10-01 siempre es un rango distinto, se corra el día que se corra.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-15T12:00:00-03:00"));
     vi.resetAllMocks();
     listarNutricionistas.mockResolvedValue([{ id: "NUT001", nombre: "Carolina Fuentes M." }]);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("carga las estadísticas al entrar y muestra la tabla con los mismos números", async () => {

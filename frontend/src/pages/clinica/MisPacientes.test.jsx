@@ -3,6 +3,12 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import MisPacientes from "./MisPacientes.jsx";
 import { listarCitas } from "../../services/citasService.js";
+import { backendDeLectura, entrarComo, simularApi } from "../../test/apiFalsa.js";
+
+// Microservicios falsos con los datos de prueba (ver src/test/apiFalsa.js).
+beforeEach(() => {
+  simularApi(backendDeLectura());
+});
 
 vi.mock("../../services/citasService.js", () => ({ listarCitas: vi.fn() }));
 
@@ -12,10 +18,7 @@ const CITAS = [
 ];
 
 function iniciarComo(id, nombre, nutricionistaId) {
-  localStorage.setItem(
-    "usuarioActual",
-    JSON.stringify({ id, nombre, rol: "NUTRICIONISTA", nutricionistaId }),
-  );
+  entrarComo({ id, nombre, rol: "NUTRICIONISTA", nutricionistaId });
 }
 
 function renderizar() {

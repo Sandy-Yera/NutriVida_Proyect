@@ -6,9 +6,9 @@ import {
   guardarToken,
   leerToken,
   query,
-  usarApi,
 } from "./http.js";
-import { iniciarSesion, obtenerSesion } from "../auth/auth.js";
+import { obtenerSesion } from "../auth/auth.js";
+import { SESIONES, entrarComo } from "../test/apiFalsa.js";
 
 function responder(status, cuerpo) {
   return vi.fn().mockResolvedValue({
@@ -24,10 +24,6 @@ afterEach(() => {
 });
 
 describe("http.js (cliente de la API, EP3)", () => {
-  it("las pruebas corren en modo local: VITE_API_MODE no está definido", () => {
-    expect(usarApi()).toBe(false);
-  });
-
   it("envía el token y el cuerpo como JSON", async () => {
     const fetchMock = responder(201, { id: "C0006" });
     vi.stubGlobal("fetch", fetchMock);
@@ -66,8 +62,7 @@ describe("http.js (cliente de la API, EP3)", () => {
   });
 
   it("ante un 401 con token cierra la sesión, borra el token y avisa a la app", async () => {
-    iniciarSesion("ana.perez@correo.cl", "Paciente2026!");
-    guardarToken("vencido");
+    entrarComo(SESIONES.PACIENTE_102);
     const aviso = vi.fn();
     window.addEventListener(EVENTO_SESION_EXPIRADA, aviso);
     vi.stubGlobal(

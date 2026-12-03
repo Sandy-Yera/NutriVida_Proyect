@@ -8,12 +8,12 @@ import org.springframework.http.HttpStatus;
  * como 503 con el JSON común; el usuario ve un mensaje legible y el detalle técnico queda solo
  * en el log.
  *
- * <p>permiteRespaldo distingue dos casos:
+ * <p>Los dos casos terminan en 503 (no hay datos de respaldo); permiteRespaldo solo los
+ * distingue en el log:
  * <ul>
- *   <li>true: el servicio no está (sin conexión, tiempo agotado, 5xx) o aún no tiene el endpoint.
- *       En modo auto se pueden usar las semillas de EP2.</li>
+ *   <li>true: el servicio no está (sin conexión, tiempo agotado, 5xx) o aún no tiene el endpoint.</li>
  *   <li>false: el servicio respondió, pero algo no calza con lo acordado (403, JSON con otra
- *       forma). Es un error del contrato y no se esconde con las semillas.</li>
+ *       forma). Es un error del contrato.</li>
  * </ul>
  */
 public class ServicioNoDisponibleException extends ApiException {

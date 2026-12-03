@@ -16,8 +16,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Perfil H2 (sin "mysql") y pruebas: carga las mismas semillas de database/01_usuarios.sql.
- * En MySQL no corre: ahí las tablas y las semillas las crea el script.
+ * Solo pruebas unitarias (H2 de test): carga las mismas semillas de database/01_usuarios.sql.
+ * No corre en PersistenciaMysqlIT (perfil "mysql"): ahí las semillas las crea el script.
  */
 @Component
 @Profile("!mysql")

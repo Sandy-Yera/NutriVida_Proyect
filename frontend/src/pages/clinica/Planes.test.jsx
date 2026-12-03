@@ -1,9 +1,30 @@
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import Planes from "./Planes.jsx";
-// Preparación de datos sin pasar por el permiso de administrador del service.
-import { cambiarEstado as cambiarEstadoServicio } from "../../data/serviciosData.js";
+import { serviciosSemilla } from "../../test/datos/servicios.js";
+import { backendDeLectura, simularApi } from "../../test/apiFalsa.js";
+
+// Microservicios falsos con los datos de prueba (ver src/test/apiFalsa.js).
+beforeEach(() => {
+  simularApi(backendDeLectura());
+});
+
+// ms-clinica responde el servicio como desactivado (activo: false).
+function desactivar(codigo) {
+  const rutas = backendDeLectura();
+  const servicios = serviciosSemilla.map((s) =>
+    s.codigo === codigo ? { ...s, activo: false } : s,
+  );
+  simularApi({
+    ...rutas,
+    "GET /api/servicios": ({ query }) =>
+      servicios
+        .filter((s) => query.get("soloActivos") === "false" || s.activo)
+        .filter((s) => !query.get("tipo") || s.tipo === query.get("tipo")),
+    "GET /api/servicios/:codigo": ({ params }) => servicios.find((s) => s.codigo === params.codigo),
+  });
+}
 
 function renderizarPlanes() {
   render(
@@ -42,7 +63,7 @@ describe("Planes", () => {
   });
 
   it("un plan desactivado no aparece", async () => {
-    await cambiarEstadoServicio("PL006", false);
+    desactivar("PL006");
     renderizarPlanes();
 
     expect(await screen.findAllByRole("article")).toHaveLength(5);

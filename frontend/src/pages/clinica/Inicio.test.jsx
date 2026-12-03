@@ -3,6 +3,12 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Inicio from "./Inicio.jsx";
 import { proximasHorasLibres } from "../../services/citasService.js";
+import { backendDeLectura, simularApi } from "../../test/apiFalsa.js";
+
+// Microservicios falsos con los datos de prueba (ver src/test/apiFalsa.js).
+beforeEach(() => {
+  simularApi(backendDeLectura());
+});
 
 vi.mock("../../services/citasService.js", () => ({ proximasHorasLibres: vi.fn() }));
 vi.mock("../../components/clinica/MapaDiferido.jsx", () => ({

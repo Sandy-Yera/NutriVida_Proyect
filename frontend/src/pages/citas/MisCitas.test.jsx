@@ -2,13 +2,19 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MisCitas from "./MisCitas.jsx";
-import { iniciarSesion } from "../../auth/auth.js";
-import {
-  cambiarEstado,
-  crear as crearCitaGuardada,
-  obtener as obtenerCita,
-} from "../../data/citasData.js";
-import { crear as crearPago, obtener as obtenerPago } from "../../data/pagosData.js";
+import { SESIONES, backendCompleto, entrarComo } from "../../test/apiFalsa.js";
+
+// Microservicios falsos (lecturas + ms-citas con estado). Los datos de prueba se preparan
+// directo en el backend falso, como un INSERT en la base de prueba.
+let ms;
+beforeEach(() => {
+  ms = backendCompleto();
+});
+const cambiarEstado = (...args) => ms.citas.cambiarEstado(...args);
+const crearCitaGuardada = (...args) => ms.citas.crear(...args);
+const obtenerCita = (...args) => ms.citas.obtener(...args);
+const crearPago = (...args) => ms.pagos.crear(...args);
+const obtenerPago = (...args) => ms.pagos.obtener(...args);
 
 // Hoy fingido: lunes 7 de enero de 2030, 10:00. Solo se finge Date (RN-30).
 // Las citas de prueba se crean directo en data para controlar fechas y estados.
@@ -36,7 +42,7 @@ const panel = () => within(screen.getByRole("tabpanel"));
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2030, 0, 7, 10, 0));
-  iniciarSesion("ana.perez@correo.cl", "Paciente2026!");
+  entrarComo(SESIONES.PACIENTE_102);
 });
 
 afterEach(() => {
@@ -144,7 +150,7 @@ describe("MisCitas (S-05)", () => {
   });
 
   it("sin citas muestra el estado vacío con Solicitar cita (RN-32)", async () => {
-    localStorage.setItem("nv_citas", "[]");
+    ms.citas.vaciar();
     renderizar();
 
     expect(await screen.findByText("Aún no tienes citas.")).toBeInTheDocument();

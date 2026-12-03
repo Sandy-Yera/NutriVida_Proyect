@@ -2,19 +2,37 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../App.jsx";
-import { cerrarSesion, iniciarSesion } from "../../auth/auth.js";
-import { obtener as obtenerCita } from "../../data/citasData.js";
-import { obtener as obtenerPago } from "../../data/pagosData.js";
+import { cerrarSesion } from "../../auth/auth.js";
 import { aFechaIso, formatearFechaLarga } from "../../utils/formato.js";
+import { SESIONES, backendCompleto, entrarComo } from "../../test/apiFalsa.js";
 
-// Recorrido completo del módulo de citas sobre la app real (sin mocks), con los usuarios demo:
+// Microservicios falsos (lecturas + ms-citas con estado). Los datos de prueba se preparan
+// directo en el backend falso, como un INSERT en la base de prueba.
+let ms;
+beforeEach(() => {
+  ms = backendCompleto();
+});
+const obtenerCita = (...args) => ms.citas.obtener(...args);
+const obtenerPago = (...args) => ms.pagos.obtener(...args);
+
+// Recorrido completo del módulo de citas sobre la app real, contra los microservicios falsos de
+// src/test/apiFalsa.js (mismas reglas que ms-citas), con los usuarios demo:
 // el mismo camino que se revisa en G-INT y que se graba en el video.
 // Cada "abrir" desmonta y vuelve a montar la app, como si se escribiera la URL o se pulsara F5.
 
-function abrir(ruta, correo, clave) {
+// Cuentas demo → sesión que deja el login real.
+const CUENTAS = {
+  "ana.perez@correo.cl": SESIONES.PACIENTE_102,
+  "tomas.h@correo.cl": SESIONES.PACIENTE_101,
+  "recepcion@nutrivida.cl": SESIONES.SECRETARIA,
+  "dmorales@nutrivida.cl": SESIONES.NUTRICIONISTA_3,
+  "admin@nutrivida.cl": SESIONES.ADMIN,
+};
+
+function abrir(ruta, correo) {
   cleanup();
   cerrarSesion();
-  if (correo) iniciarSesion(correo, clave);
+  if (correo) entrarComo(CUENTAS[correo]);
   render(
     <MemoryRouter initialEntries={[ruta]}>
       <App />
@@ -37,7 +55,7 @@ async function pagarCon(numero) {
   fireEvent.change(screen.getByLabelText("Número de tarjeta"), { target: { value: numero } });
   fireEvent.change(screen.getByLabelText("Vencimiento (MM/AA)"), { target: { value: "12/30" } });
   fireEvent.change(screen.getByLabelText("CVV"), { target: { value: "123" } });
-  // Pagar navega después de un await (procesarPago y crearCita): act espera a que termine.
+  // Pagar navega después de un await (POST /api/citas): act espera a que termine.
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: /Pagar/ }));
   });

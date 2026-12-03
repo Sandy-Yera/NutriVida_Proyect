@@ -1,10 +1,7 @@
 package cl.duoc.nutrivida.citas.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.mock;
 
 import cl.duoc.nutrivida.citas.client.UsuariosClient.EstadoCuenta;
 import com.sun.net.httpserver.HttpServer;
@@ -27,7 +24,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-/** R8: los tres clientes de ms-usuarios (http, semillas y auto). */
+/** R8: el cliente HTTP de ms-usuarios y el doble de prueba con las cuentas de EP2. */
 class UsuariosClientesTest {
 
     @Nested
@@ -87,8 +84,8 @@ class UsuariosClientesTest {
         }
 
         @Test
-        @DisplayName("404 de ruta (endpoint aún no hecho) y 5xx permiten usar las semillas")
-        void permitenRespaldo() {
+        @DisplayName("404 de ruta (endpoint aún no hecho) y 5xx: ms-usuarios no está, 503")
+        void servicioCaido() {
             respuestas.put("/api/usuarios/U101", new Respuesta(502, "{}"));
             var sinRuta = catchThrowableOfType(UsuariosNoDisponibleException.class, () -> cliente.estado("U100"));
             var caido = catchThrowableOfType(UsuariosNoDisponibleException.class, () -> cliente.estado("U101"));
@@ -98,7 +95,7 @@ class UsuariosClientesTest {
         }
 
         @Test
-        @DisplayName("403 o un JSON sin 'activo' son errores del contrato: 503 sin semillas")
+        @DisplayName("403 o un JSON sin 'activo' son errores del contrato, también 503")
         void errorDeContrato() {
             respuestas.put("/api/usuarios/U100", new Respuesta(403, "{}"));
             respuestas.put("/api/usuarios/U101", new Respuesta(200, "{\"id\":\"U101\"}"));
@@ -109,7 +106,7 @@ class UsuariosClientesTest {
         }
 
         @Test
-        @DisplayName("sin conexión: permite usar las semillas")
+        @DisplayName("sin conexión: ms-usuarios no está, 503")
         void sinConexion() {
             servidor.stop(0);
             assertThat(catchThrowableOfType(UsuariosNoDisponibleException.class, () -> cliente.estado("U100"))
@@ -118,7 +115,7 @@ class UsuariosClientesTest {
     }
 
     @Test
-    @DisplayName("semillas: las 9 cuentas de EP2 activas; una que no está queda desconocida")
+    @DisplayName("doble de prueba: las 9 cuentas de EP2 activas; una que no está queda desconocida")
     void simulado() {
         UsuariosSimulado semillas = new UsuariosSimulado();
         for (String id : new String[] {"U001", "U002", "U010", "U011", "U012", "U013", "U100", "U101", "U102"}) {
@@ -126,29 +123,5 @@ class UsuariosClientesTest {
         }
         assertThat(semillas.estado("U555")).isEqualTo(EstadoCuenta.DESCONOCIDA);
         assertThat(semillas.estado(null)).isEqualTo(EstadoCuenta.DESCONOCIDA);
-    }
-
-    @Test
-    @DisplayName("auto: usa las semillas solo si ms-usuarios no está, y vuelve cuando responde")
-    void conRespaldo() {
-        UsuariosClient http = mock(UsuariosClient.class);
-        UsuariosConRespaldo auto = new UsuariosConRespaldo(http, new UsuariosSimulado());
-        given(http.estado("U100"))
-                .willThrow(new UsuariosNoDisponibleException("caído", true, null))
-                .willReturn(EstadoCuenta.DESACTIVADA);
-
-        assertThat(auto.estado("U100")).isEqualTo(EstadoCuenta.ACTIVA);
-        assertThat(auto.usandoRespaldo()).isTrue();
-        assertThat(auto.estado("U100")).isEqualTo(EstadoCuenta.DESACTIVADA);
-        assertThat(auto.usandoRespaldo()).isFalse();
-    }
-
-    @Test
-    @DisplayName("auto: un error del contrato no se esconde con las semillas")
-    void contratoNoSeEsconde() {
-        UsuariosClient http = mock(UsuariosClient.class);
-        given(http.estado("U100")).willThrow(new UsuariosNoDisponibleException("403", false, null));
-        assertThatThrownBy(() -> new UsuariosConRespaldo(http, new UsuariosSimulado()).estado("U100"))
-                .isInstanceOf(UsuariosNoDisponibleException.class);
     }
 }

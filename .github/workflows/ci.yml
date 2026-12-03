@@ -1,0 +1,55 @@
+# CI de NutriVida: corre en cada push y en cada PR. Si algo falla, el PR no se une (proteger main
+# en Settings → Branches con este flujo como chequeo obligatorio).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    name: ${{ matrix.servicio }} (JUnit + MySQL real)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        servicio: [ms-usuarios, ms-citas, ms-clinica]
+    defaults:
+      run:
+        working-directory: backend/${{ matrix.servicio }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # verify = pruebas unitarias + PersistenciaMysqlIT contra MySQL 8.4 (Testcontainers usa el
+      # Docker que ya trae ubuntu-latest).
+      - name: mvnw verify
+        run: sh ./mvnw -B verify
+      - name: Sin H2 en src/main ni en el .jar
+        run: |
+          ! grep -rqi h2 src/main
+          ! unzip -l target/*.jar | grep -qi h2
+
+  frontend:
+    name: frontend (Vitest, lint y build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run lint
+      - run: npm run build
+      - name: El bundle no contiene claves demo
+        run: "! grep -qE 'Admin2026|Paciente2026|Nutri2026|Recepcion2026' dist/assets/*.js"

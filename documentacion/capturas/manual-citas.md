@@ -1,6 +1,6 @@
 # Manual de uso · Módulo de citas (EP3)
 
-Responsable: Simon. Capturas tomadas el 12-11-2026 con la app en Docker y en modo API (`VITE_API_MODE=api`). Todo lo que se ve viene de ms-citas y de MySQL, no del `localStorage` de EP2.
+Responsable: Simon. Capturas tomadas el 12-11-2026 con la app en Docker. Todo lo que se ve viene de ms-citas y de MySQL (el frontend no tiene datos locales).
 
 ## 1. Antes de empezar
 

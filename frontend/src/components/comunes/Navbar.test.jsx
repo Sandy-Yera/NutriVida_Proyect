@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import Navbar from "./Navbar.jsx";
-import { iniciarSesion } from "../../auth/auth.js";
+import { SESIONES, entrarComo } from "../../test/apiFalsa.js";
 
 function renderizarNavbar(ruta = "/") {
   return render(
@@ -36,12 +36,12 @@ describe("Navbar", () => {
   });
 
   it.each([
-    ["javiera.soto@correo.cl", "Paciente2026!", ["Mis citas", "Mi progreso"]],
-    ["recepcion@nutrivida.cl", "Recepcion2026!", ["Agenda"]],
-    ["dmorales@nutrivida.cl", "Nutri2026!", ["Mi agenda", "Mis pacientes"]],
-    ["admin@nutrivida.cl", "Admin2026!", ["Panel"]],
-  ])("con la sesión de %s muestra los enlaces de su rol", (correo, clave, propios) => {
-    iniciarSesion(correo, clave);
+    ["PACIENTE", ["Mis citas", "Mi progreso"]],
+    ["SECRETARIA", ["Agenda"]],
+    ["NUTRICIONISTA_3", ["Mi agenda", "Mis pacientes"]],
+    ["ADMIN", ["Panel"]],
+  ])("con la sesión de %s muestra los enlaces de su rol", (cuenta, propios) => {
+    entrarComo(SESIONES[cuenta]);
 
     renderizarNavbar();
 
@@ -78,7 +78,7 @@ describe("Navbar", () => {
   });
 
   it("el menú de usuario permite cerrar la sesión", () => {
-    iniciarSesion("tomas.h@correo.cl", "Paciente2026!");
+    entrarComo(SESIONES.PACIENTE_101);
     renderizarNavbar("/mis-citas");
 
     fireEvent.click(screen.getByRole("button", { name: "Tomás" }));

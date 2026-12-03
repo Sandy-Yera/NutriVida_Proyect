@@ -2,8 +2,17 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AgendaNutricionista from "./AgendaNutricionista.jsx";
-import { iniciarSesion } from "../../auth/auth.js";
-import { cambiarEstado, crear as crearCita, obtener as obtenerCita } from "../../data/citasData.js";
+import { SESIONES, backendCompleto, entrarComo } from "../../test/apiFalsa.js";
+
+// Microservicios falsos (lecturas + ms-citas con estado). Los datos de prueba se preparan
+// directo en el backend falso, como un INSERT en la base de prueba.
+let ms;
+beforeEach(() => {
+  ms = backendCompleto();
+});
+const cambiarEstado = (...args) => ms.citas.cambiarEstado(...args);
+const crearCita = (...args) => ms.citas.crear(...args);
+const obtenerCita = (...args) => ms.citas.obtener(...args);
 
 // Hoy fingido: lunes 7 de enero de 2030, 10:00 (solo Date). Entra Daniela Morales (NUT003).
 function cita(datos) {
@@ -38,7 +47,7 @@ beforeEach(() => {
   pendienteTomas = cita({ pacienteId: "U101", hora: "11:00" });
   cita({ pacienteId: "U100", hora: "09:00", fecha: "2030-01-09" });
   cita({ pacienteId: "U100", nutricionistaId: "NUT001", hora: "10:00" });
-  iniciarSesion("dmorales@nutrivida.cl", "Nutri2026!");
+  entrarComo(SESIONES.NUTRICIONISTA_3);
 });
 
 afterEach(() => {

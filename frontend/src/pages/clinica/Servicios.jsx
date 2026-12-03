@@ -19,13 +19,19 @@ export default function Servicios() {
   const { tipo: slug } = useParams();
   const tipo = slug ? tipoDesdeSlug(slug) : null;
   const [servicios, setServicios] = useState(null);
+  const [errorCarga, setErrorCarga] = useState("");
   const [texto, setTexto] = useState("");
 
   useEffect(() => {
     let vigente = true;
-    listarServicios().then((lista) => {
-      if (vigente) setServicios(lista);
-    });
+    listarServicios()
+      .then((lista) => {
+        if (vigente) setServicios(lista);
+      })
+      .catch((error) => {
+        // Sin conexión o 5xx: se informa el error, nunca datos locales.
+        if (vigente) setErrorCarga(error.message);
+      });
     return () => {
       vigente = false;
     };
@@ -50,7 +56,14 @@ export default function Servicios() {
     .filter((grupo) => grupo.servicios.length > 0);
 
   function contenido() {
-    if (servicios === null) return <p role="status">Cargando servicios...</p>;
+    if (servicios === null)
+      return errorCarga ? (
+        <p role="alert" className="alert alert-danger">
+          {errorCarga}
+        </p>
+      ) : (
+        <p role="status">Cargando servicios...</p>
+      );
     if (resultado.length === 0) {
       return (
         <div className="bg-white border rounded-3 p-4">

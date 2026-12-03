@@ -20,8 +20,8 @@ import {
   registrarPaciente,
 } from "./usuariosService.js";
 
-// G-35: login real, sesión con JWT y usuariosService/articulosService en modo API, contra un
-// ms-usuarios simulado con fetch. Las demás pruebas siguen en modo local sin cambios.
+// G-35: login real, sesión con JWT y usuariosService/articulosService contra un ms-usuarios
+// simulado con fetch.
 
 // JWT de prueba: solo importa la carga (sub, rol, exp). La firma la revisa el backend.
 const jwt = (carga) => `x.${btoa(JSON.stringify(carga))}.firma`;
@@ -59,7 +59,6 @@ function ultimaLlamada() {
 }
 
 beforeEach(() => {
-  vi.stubEnv("VITE_API_MODE", "api");
   rutas = {};
   fetchMock = vi.fn(async (url, opciones) => {
     const clave = `${opciones?.method ?? "GET"} ${url.split("?")[0]}`;
@@ -73,7 +72,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
@@ -89,7 +87,7 @@ async function loginComoJaviera() {
   return ingresar("javiera.soto@correo.cl", "Paciente2026!");
 }
 
-describe("auth en modo API (G-35)", () => {
+describe("auth (G-35)", () => {
   it("ingresar guarda el token y la sesión que devuelve ms-usuarios", async () => {
     const resultado = await loginComoJaviera();
 
@@ -212,7 +210,7 @@ describe("auth en modo API (G-35)", () => {
   });
 });
 
-describe("usuariosService en modo API (G-35)", () => {
+describe("usuariosService (G-35)", () => {
   beforeEach(loginComoJaviera);
 
   it("listarUsuarios arma la query con los filtros", async () => {
@@ -303,7 +301,7 @@ describe("usuariosService en modo API (G-35)", () => {
   });
 });
 
-describe("articulosService en modo API (G-35)", () => {
+describe("articulosService (G-35)", () => {
   it("lista y obtiene consejos sin token; un consejo inexistente es null", async () => {
     rutas["GET /api/articulos"] = [200, [{ id: "a" }]];
 

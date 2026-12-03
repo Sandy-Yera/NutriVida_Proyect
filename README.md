@@ -19,7 +19,7 @@ Un solo repositorio con el frontend y el backend en carpetas separadas:
 | [`frontend/`](frontend/) | **Frontend**: React 19 + Vite, React Router 7, Bootstrap 5, Vitest. `nginx.conf` sirve el build y hace de proxy de `/api` |
 | [`backend/`](backend/) | **Backend**: `ms-usuarios`, `ms-citas` y `ms-clinica` (Spring Boot 4.1, Java 21, JPA, Spring Security + JWT, Swagger) |
 | [`database/`](database/) | Esquemas y semillas de MySQL 8.4 (uno por microservicio) |
-| [`scripts/`](scripts/) | `levantar.ps1` / `levantar.sh` (arranque en un paso) y `verificar.ps1` (pruebas y humo) |
+| [`scripts/`](scripts/) | `levantar` (arranque en un paso), `probar-persistencia` (prueba de persistencia del EFT) y `verificar` (pruebas y humo), en `.ps1` y `.sh` |
 | [`documentacion/`](documentacion/) | Documento de integración, manual de usuario, ERS y contrato |
 | `docker-compose.yml` | MySQL + 3 microservicios + frontend, con healthchecks |
 
@@ -65,9 +65,13 @@ Pago simulado: 4242 4242 4242 4242 (aprobada) · 4000 0000 0000 0002 (rechazada)
 
 | Qué | Comando | Resultado |
 | --- | --- | --- |
-| Todo (JUnit en Docker, Vitest, contenedores y humo) | `.\scripts\verificar.ps1` | Tabla PASA/FALLA |
-| JUnit de un microservicio | `cd backend\ms-usuarios; .\mvnw.cmd test` | ms-usuarios 78 · ms-citas 156 · ms-clinica 81 |
-| Frontend | `cd frontend; npm ci; npm test` | 490 pruebas |
+| Persistencia real (con `docker compose` arriba) | `.\scripts\probar-persistencia.ps1` o `./scripts/probar-persistencia.sh` | Crear → `SELECT` → editar → reiniciar MySQL → sigue ahí → eliminar, y con el backend apagado la API responde error. `VEREDICTO: PASA` |
+| Todo (JUnit en Docker, Vitest, contenedores y humo) | `.\scripts\verificar.ps1` o `./scripts/verificar.sh` | Tabla PASA/FALLA |
+| JUnit de un microservicio | `cd backend\ms-usuarios; .\mvnw.cmd test` | ms-usuarios 78 · ms-citas 148 · ms-clinica 81 |
+| Persistencia en MySQL real de un microservicio | `cd backend\ms-usuarios; .\mvnw.cmd verify` | Lo anterior + `PersistenciaMysqlIT` (Testcontainers, necesita Docker) |
+| Frontend | `cd frontend; npm ci; npm test` | 363 pruebas |
+
+La única base de datos es **MySQL 8.4**: los microservicios no tienen base en memoria ni datos de respaldo, y el frontend no guarda datos de negocio en el navegador (`localStorage` solo guarda la sesión). Si un servicio está apagado, la app muestra "No fue posible conectar con el servidor" y no da la operación por hecha.
 
 ## Documentación
 
