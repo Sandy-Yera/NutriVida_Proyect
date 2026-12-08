@@ -44,7 +44,7 @@ Requiere JDK 21 (y Node 22 para el frontend). Se deja la base en Docker y se cor
 ```powershell
 docker compose up -d mysql
 $env:JWT_SECRET = "<el mismo valor del .env>"
-cd backend\ms-citas; .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=mysql"
+cd backend\ms-citas; .\mvnw.cmd spring-boot:run
 cd frontend; npm run dev        # http://localhost:5173, con el proxy de vite.config.js
 ```
 
@@ -52,15 +52,26 @@ Si ese microservicio también está corriendo en Docker, detenlo antes (`docker 
 
 **Regla:** `frontend/vite.config.js` (desarrollo) y `frontend/nginx.conf` (Docker) tienen la misma tabla de rutas `/api/...`. Si se agrega una ruta, se agrega en los dos.
 
-Sin Docker, cada microservicio también arranca solo con H2 en memoria: `.\mvnw.cmd spring-boot:run`.
+## Base de datos: solo MySQL
 
-## Perfiles
+Los 3 microservicios usan **MySQL 8.4 como única base**, también desde el IDE: `application.properties`
+apunta a `localhost:3306` (o a `DB_HOST`/`DB_PORT` del entorno) con `ddl-auto=validate`. Las tablas y
+las semillas las crean los scripts de `database/`; Hibernate solo comprueba que las entidades calcen.
+Si MySQL no está encendido, el servicio no arranca: falla con un error de conexión, no cae a una base
+en memoria. H2 no viaja en el `.jar` (tiene `scope test`).
 
-| Perfil | Base de datos | Uso |
-| --- | --- | --- |
-| (ninguno) | H2 en memoria | Probar rápido; los datos se pierden al detener |
-| `mysql` | MySQL 8 del `docker-compose.yml` | Docker, desarrollo integrado, video y entrega |
-| `dev` | (se suma a otro) | Habilita `POST /api/dev/token` para tokens de prueba. Nunca en la entrega |
+| Perfil | Uso |
+| --- | --- |
+| (ninguno) | Docker, desarrollo integrado, video y entrega |
+| `dev` | Habilita `POST /api/dev/token` para tokens de prueba. Nunca en la entrega |
+
+## Pruebas
+
+| Comando | Qué corre |
+| --- | --- |
+| `.\mvnw.cmd test` | Pruebas unitarias y de la API con MockMvc. Usan H2 de `src/test` solo para ser rápidas y no necesitar Docker |
+| `.\mvnw.cmd verify` | Lo anterior y `PersistenciaMysqlIT`: MySQL 8.4 real en un contenedor (Testcontainers), con los mismos `database/*.sql` y `ddl-auto=validate`. Crea, edita y elimina por la API y revisa cada paso con SQL directo a la tabla. Necesita Docker |
+| `.\scripts\probar-persistencia.ps1` (o `./scripts/probar-persistencia.sh`) | Con `docker compose` arriba: la prueba de 8 pasos del EFT, incluido el reinicio de MySQL y la prueba con el backend apagado. Termina con `VEREDICTO: PASA` |
 
 ## Contrato común
 

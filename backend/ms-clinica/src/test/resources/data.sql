@@ -1,5 +1,5 @@
--- Semillas del perfil por defecto (H2) y de las pruebas: las mismas de database/03_clinica.sql.
--- Spring las carga solo en bases embebidas (spring.sql.init.mode=embedded); en MySQL las carga el script.
+-- Semillas de las pruebas unitarias (H2 de test): las mismas de database/03_clinica.sql.
+-- La app nunca las usa: en MySQL las carga database/03_clinica.sql.
 INSERT INTO servicio (codigo, tipo, nombre, duracion_min, modalidad, precio, descripcion, destacado, cupo_max, activo) VALUES
     ('CN001', 'CONSULTA', 'Primera consulta nutricional', 50, 'Presencial', 35000, 'Evaluación inicial: anamnesis, antropometría completa y diseño del primer plan alimenticio.', FALSE, NULL, TRUE),
     ('CN002', 'CONSULTA', 'Control nutricional (seguimiento)', 30, 'Presencial', 25000, 'Seguimiento mensual: medición de indicadores y ajuste del plan vigente.', FALSE, NULL, TRUE),

@@ -21,8 +21,8 @@ import org.springframework.web.client.RestClientException;
  *   <li>401 o un 404 del usuario: ms-usuarios no reconoce esa cuenta → DESACTIVADA.</li>
  *   <li>404 de ruta (mensaje "La ruta solicitada no existe.", el del formato común): el endpoint
  *       aún no existe (G-32). Sin conexión, tiempo agotado o 5xx: ms-usuarios no está. En ambos
- *       casos se permite usar las semillas.</li>
- *   <li>Otro código (403…) o un JSON sin "activo": error del contrato, 503 sin semillas.</li>
+ *       casos, 503.</li>
+ *   <li>Otro código (403…) o un JSON sin "activo": error del contrato, también 503.</li>
  * </ul>
  */
 public class UsuariosHttp implements UsuariosClient {

@@ -1,7 +1,13 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import ConsejoDetalle from "./ConsejoDetalle.jsx";
+import { backendDeLectura, simularApi } from "../../test/apiFalsa.js";
+
+// Microservicios falsos con los datos de prueba (ver src/test/apiFalsa.js).
+beforeEach(() => {
+  simularApi(backendDeLectura());
+});
 
 function renderizarEn(ruta) {
   render(

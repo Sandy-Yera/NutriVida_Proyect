@@ -3,8 +3,45 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it } from "vitest";
 import Perfil from "./Perfil.jsx";
 import LayoutPrincipal from "../../layouts/LayoutPrincipal.jsx";
-import { iniciarSesion } from "../../auth/auth.js";
-import { obtener } from "../../data/usuariosData.js";
+import { SESIONES, entrarComo, errorApi, simularApi } from "../../test/apiFalsa.js";
+
+// ms-usuarios falso con la cuenta de Javiera (U100).
+let cuenta;
+let api;
+
+function simularMsUsuarios() {
+  cuenta = {
+    id: "U100",
+    nombre: "Javiera",
+    apellido: "Soto",
+    rut: "19.876.543-0",
+    correo: "javiera.soto@correo.cl",
+    telefono: "+56 9 2222 0100",
+    fechaNacimiento: "1997-04-14",
+    rol: "PACIENTE",
+    nutricionistaId: null,
+    activo: true,
+  };
+  let clave = "Paciente2026!";
+  api = simularApi({
+    "GET /api/auth/me": () => cuenta,
+    "GET /api/usuarios/U100": () => cuenta,
+    "PATCH /api/usuarios/U100": ({ cuerpo }) => {
+      cuenta = { ...cuenta, ...cuerpo };
+      return cuenta;
+    },
+    "PUT /api/usuarios/U100/clave": ({ cuerpo }) => {
+      if (cuerpo.claveActual !== clave) {
+        return errorApi(400, "La contraseña actual no es correcta.", {
+          claveActual: "La contraseña actual no es correcta.",
+        });
+      }
+      clave = cuerpo.claveNueva;
+      return cuenta;
+    },
+  });
+  return () => clave;
+}
 
 function renderizarPerfil() {
   render(
@@ -23,8 +60,10 @@ function barraSuperior() {
 }
 
 describe("Perfil", () => {
+  let claveActual;
   beforeEach(() => {
-    iniciarSesion("javiera.soto@correo.cl", "Paciente2026!");
+    entrarComo(SESIONES.PACIENTE);
+    claveActual = simularMsUsuarios();
   });
 
   it("guarda los datos, los mantiene y la barra superior muestra el nombre nuevo", async () => {
@@ -38,7 +77,10 @@ describe("Perfil", () => {
 
     expect(await screen.findByRole("status")).toHaveTextContent("Datos actualizados.");
     expect(barraSuperior().getByRole("button", { name: "Javiera Andrea" })).toBeInTheDocument();
-    expect(obtener("U100").nombre).toBe("Javiera Andrea");
+    expect(cuenta.nombre).toBe("Javiera Andrea");
+    expect(api.pedidos().find((p) => p.metodo === "PATCH").cuerpo).toMatchObject({
+      nombre: "Javiera Andrea",
+    });
   });
 
   it("cambia la contraseña solo con la actual correcta y luego limpia el formulario", async () => {
@@ -65,6 +107,6 @@ describe("Perfil", () => {
 
     expect(await screen.findByRole("status")).toHaveTextContent("Contraseña actualizada.");
     expect(screen.getByLabelText("Nueva contraseña")).toHaveValue("");
-    expect(iniciarSesion("javiera.soto@correo.cl", "Nueva2027!").ok).toBe(true);
+    expect(claveActual()).toBe("Nueva2027!");
   });
 });

@@ -24,9 +24,9 @@ import {
   validarPlan,
   validarServicio,
 } from "./clinica.js";
-import { serviciosSemilla } from "../data/semillas/servicios.js";
-import { fichasSemilla, medicionesSemilla, planesSemilla } from "../data/semillas/fichas.js";
-import { usuariosSemilla } from "../data/semillas/usuarios.js";
+import { serviciosSemilla } from "../test/datos/servicios.js";
+import { fichasSemilla, medicionesSemilla, planesSemilla } from "../test/datos/fichas.js";
+import { usuariosSemilla } from "../test/datos/usuarios.js";
 
 describe("calcularImc y clasificarImc (C-T1)", () => {
   it("calcularImc(72.4, 170) da 25.1 y clasificarImc(25.1) da Sobrepeso", () => {

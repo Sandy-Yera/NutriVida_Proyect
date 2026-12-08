@@ -3,6 +3,42 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import FichaPaciente from "./FichaPaciente.jsx";
 import { listarMediciones } from "../../services/fichasService.js";
+import { backendDeLectura, entrarComo, simularApi } from "../../test/apiFalsa.js";
+import { medicionesSemilla } from "../../test/datos/fichas.js";
+
+// Microservicios falsos con los datos de prueba (ver src/test/apiFalsa.js).
+// ms-clinica falso con estado: las mediciones y las fichas nuevas quedan guardadas aquí.
+let mediciones;
+let fichasNuevas;
+
+beforeEach(() => {
+  mediciones = medicionesSemilla.filter((m) => m.pacienteId === "U100").map((m) => ({ ...m }));
+  fichasNuevas = [];
+  const lectura = backendDeLectura();
+  simularApi({
+    ...lectura,
+    "GET /api/pacientes/:id": (pedido) =>
+      fichasNuevas.find((f) => f.id === pedido.params.id) ??
+      lectura["GET /api/pacientes/:id"](pedido),
+    "GET /api/pacientes/:id/mediciones": ({ params }) =>
+      params.id === "U100" ? mediciones : lectura["GET /api/pacientes/:id/mediciones"]({ params }),
+    "POST /api/pacientes/:id/mediciones": ({ params, cuerpo }) => {
+      const nueva = {
+        id: `M00${mediciones.length + 10}`,
+        pacienteId: params.id,
+        nutricionistaId: "NUT001",
+        ...cuerpo,
+      };
+      mediciones.push(nueva);
+      return nueva;
+    },
+    "POST /api/pacientes": ({ cuerpo }) => {
+      const ficha = { ...cuerpo, creadaEn: "2026-11-16" };
+      fichasNuevas.push(ficha);
+      return ficha;
+    },
+  });
+});
 
 vi.mock("../../services/fichasService.js", async (importOriginal) => {
   const original = await importOriginal();
@@ -10,10 +46,7 @@ vi.mock("../../services/fichasService.js", async (importOriginal) => {
 });
 
 function iniciarComo(id, nombre, nutricionistaId) {
-  localStorage.setItem(
-    "usuarioActual",
-    JSON.stringify({ id, nombre, rol: "NUTRICIONISTA", nutricionistaId }),
-  );
+  entrarComo({ id, nombre, rol: "NUTRICIONISTA", nutricionistaId });
 }
 
 function abrirFicha(pacienteId) {
@@ -65,8 +98,11 @@ describe("FichaPaciente", () => {
     const filas = within(screen.getByRole("table")).getAllByRole("row");
     expect(filas).toHaveLength(7);
     expect(filas[1]).toHaveTextContent(/vie 9 oct\s*71,8\s*170\s*24,8 · Normal/);
-    const guardada = JSON.parse(localStorage.getItem("nv_fichas")).mediciones.at(-1);
-    expect(guardada).toMatchObject({ pacienteId: "U100", nutricionistaId: "NUT001", pesoKg: 71.8 });
+    expect(mediciones.at(-1)).toMatchObject({
+      pacienteId: "U100",
+      fecha: "2026-10-09",
+      pesoKg: 71.8,
+    });
   });
 
   it("si el paciente no tiene ficha permite crearla a cargo del nutricionista en sesión", async () => {
@@ -80,7 +116,10 @@ describe("FichaPaciente", () => {
     expect(await screen.findByRole("heading", { name: "Ficha" })).toBeInTheDocument();
     expect(screen.getByText("Alimentación vegetariana o vegana")).toBeInTheDocument();
     expect(screen.getByText("Aún no hay mediciones registradas.")).toBeInTheDocument();
-    const ficha = JSON.parse(localStorage.getItem("nv_fichas")).fichas.find((f) => f.id === "U102");
-    expect(ficha).toMatchObject({ nutricionistaId: "NUT003", objetivo: "VEGETARIANA" });
+    expect(fichasNuevas[0]).toMatchObject({
+      id: "U102",
+      nutricionistaId: "NUT003",
+      objetivo: "VEGETARIANA",
+    });
   });
 });

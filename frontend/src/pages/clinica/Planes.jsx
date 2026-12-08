@@ -6,19 +6,32 @@ import { formatearPrecio } from "../../utils/formato.js";
 
 export default function Planes() {
   const [planes, setPlanes] = useState(null);
+  const [errorCarga, setErrorCarga] = useState("");
 
   useEffect(() => {
     let vigente = true;
-    listarServicios({ tipo: "PLAN" }).then((lista) => {
-      if (vigente) setPlanes(lista);
-    });
+    listarServicios({ tipo: "PLAN" })
+      .then((lista) => {
+        if (vigente) setPlanes(lista);
+      })
+      .catch((error) => {
+        // Sin conexión o 5xx: se informa el error, nunca datos locales.
+        if (vigente) setErrorCarga(error.message);
+      });
     return () => {
       vigente = false;
     };
   }, []);
 
   function contenido() {
-    if (planes === null) return <p role="status">Cargando planes...</p>;
+    if (planes === null)
+      return errorCarga ? (
+        <p role="alert" className="alert alert-danger">
+          {errorCarga}
+        </p>
+      ) : (
+        <p role="status">Cargando planes...</p>
+      );
     if (planes.length === 0) {
       return (
         <div className="bg-white border rounded-3 p-4">

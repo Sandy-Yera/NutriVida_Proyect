@@ -3,7 +3,13 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminServicios from "./AdminServicios.jsx";
 import { listarServicios } from "../../../services/serviciosService.js";
-import { iniciarSesion } from "../../../auth/auth.js";
+import {
+  SESIONES,
+  backendDeLectura,
+  entrarComo,
+  serviciosConEstado,
+  simularApi,
+} from "../../../test/apiFalsa.js";
 
 function renderizar() {
   render(
@@ -18,9 +24,10 @@ function filasTabla() {
 }
 
 describe("AdminServicios", () => {
-  // Preparación EP3: crear, editar y desactivar servicios exige la sesión del administrador.
+  // Crear, editar y desactivar servicios exige la sesión del administrador (ms-clinica falso).
   beforeEach(() => {
-    iniciarSesion("admin@nutrivida.cl", "Admin2026!");
+    entrarComo(SESIONES.ADMIN);
+    simularApi({ ...backendDeLectura(), ...serviciosConEstado() });
   });
 
   it("filtra por tipo y por estado", async () => {

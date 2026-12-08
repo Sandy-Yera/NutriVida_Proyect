@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cerrarSesion, iniciarSesion } from "../auth/auth.js";
-import * as contactosData from "../data/contactosData.js";
+import { cerrarSesion } from "../auth/auth.js";
 import {
   crearFicha,
   guardarPlan,
@@ -9,7 +8,7 @@ import {
   obtenerPlan,
   registrarMedicion,
 } from "./fichasService.js";
-import { borrarToken, guardarToken } from "./http.js";
+import { borrarToken } from "./http.js";
 import {
   actualizarFotoNutricionista,
   cambiarEstadoServicio,
@@ -20,19 +19,10 @@ import {
   obtenerServicio,
   registrarContacto,
 } from "./serviciosService.js";
+import { SESIONES, entrarComo } from "../test/apiFalsa.js";
 
-// C-34: serviciosService y fichasService en modo API (VITE_API_MODE=api) contra un ms-clinica
-// simulado con fetch. Las demás pruebas siguen en modo local. El token es el del login real
-// (G-32): entrar() lo deja guardado como lo haría Login.jsx.
-
-const tokenDe = (sub) => `x.${btoa(JSON.stringify({ sub, rol: "X" }))}.firma`;
-
-// Sesión de EP2 más el token que guardaría el login real.
-function entrar(correo, clave) {
-  const resultado = iniciarSesion(correo, clave);
-  guardarToken(tokenDe(resultado.usuario.id));
-  return resultado;
-}
+// C-34: serviciosService y fichasService contra un ms-clinica simulado con fetch. El token es el
+// del login real (G-32): entrarComo() lo deja guardado como lo haría Login.jsx.
 
 const SERVICIO = { codigo: "CN001", tipo: "CONSULTA", nombre: "Primera consulta", precio: 35000 };
 const FICHA = { id: "U100", nutricionistaId: "NUT001", objetivo: "PERDIDA_PESO" };
@@ -61,7 +51,6 @@ function llamadas() {
 }
 
 beforeEach(() => {
-  vi.stubEnv("VITE_API_MODE", "api");
   borrarToken();
   cerrarSesion();
   rutas = {};
@@ -77,11 +66,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
-describe("modo API: catálogo de ms-clinica", () => {
+describe("API: catálogo de ms-clinica", () => {
   it("lista servicios sin token y pide los desactivados solo con soloActivos=false", async () => {
     rutas["GET /api/servicios"] = [200, [SERVICIO]];
 
@@ -94,22 +82,22 @@ describe("modo API: catálogo de ms-clinica", () => {
     expect(segunda.url).toBe("/api/servicios?soloActivos=false");
   });
 
-  it("obtenerServicio devuelve null ante un 404, como en modo local", async () => {
+  it("obtenerServicio devuelve null ante un 404", async () => {
     expect(await obtenerServicio("XX999")).toBeNull();
   });
 
-  it("si ms-clinica no responde, el catálogo usa las semillas de EP2 (como el modo auto)", async () => {
+  it("si ms-clinica no responde, el catálogo informa el error: no hay semillas de respaldo", async () => {
     fetchMock.mockImplementation(async () => {
       throw new TypeError("Failed to fetch");
     });
 
-    expect((await listarServicios()).length).toBe(18);
-    expect((await obtenerServicio("CN001")).nombre).toBe("Primera consulta nutricional");
-    expect((await listarNutricionistas()).map((n) => n.id)).toContain("NUT004");
+    await expect(listarServicios()).rejects.toMatchObject({ codigo: "SIN_CONEXION" });
+    await expect(obtenerServicio("CN001")).rejects.toMatchObject({ codigo: "SIN_CONEXION" });
+    await expect(listarNutricionistas()).rejects.toMatchObject({ codigo: "SIN_CONEXION" });
   });
 
   it("crear un servicio sin conexión no usa el respaldo: avisa el error", async () => {
-    entrar("admin@nutrivida.cl", "Admin2026!");
+    entrarComo(SESIONES.ADMIN);
     fetchMock.mockImplementation(async () => {
       throw new TypeError("Failed to fetch");
     });
@@ -124,8 +112,8 @@ describe("modo API: catálogo de ms-clinica", () => {
   });
 });
 
-describe("modo API: administración de servicios", () => {
-  beforeEach(() => entrar("admin@nutrivida.cl", "Admin2026!"));
+describe("API: administración de servicios", () => {
+  beforeEach(() => entrarComo(SESIONES.ADMIN));
 
   it("crearServicio envía números (no texto) con el token del admin", async () => {
     rutas["POST /api/servicios"] = [201, { ...SERVICIO, codigo: "CN006" }];
@@ -134,7 +122,7 @@ describe("modo API: administración de servicios", () => {
 
     const [post] = llamadas();
     expect(post.metodo).toBe("POST");
-    expect(post.token).toBe(`Bearer ${tokenDe("U001")}`);
+    expect(post.token).toBe(`Bearer ${localStorage.getItem("tokenSesion")}`);
     expect(post.cuerpo).toMatchObject({ codigo: "cn006", duracionMin: null, precio: 30000 });
   });
 
@@ -162,9 +150,9 @@ describe("modo API: administración de servicios", () => {
   });
 });
 
-describe("modo API: foto del nutricionista", () => {
+describe("API: foto del nutricionista", () => {
   it("sube la foto como multipart (parte foto)", async () => {
-    entrar("cfuentes@nutrivida.cl", "Nutri2026!");
+    entrarComo(SESIONES.NUTRICIONISTA);
     rutas["PUT /api/nutricionistas/NUT001/foto"] = [200, { id: "NUT001", fotoUrl: "/api/x?v=1" }];
     const archivo = new File([new Uint8Array([1, 2, 3])], "yo.png", { type: "image/png" });
 
@@ -178,7 +166,7 @@ describe("modo API: foto del nutricionista", () => {
   });
 
   it("al quitar la foto devuelve el nutricionista actualizado", async () => {
-    entrar("cfuentes@nutrivida.cl", "Nutri2026!");
+    entrarComo(SESIONES.NUTRICIONISTA);
     rutas["DELETE /api/nutricionistas/NUT001/foto"] = [204];
     rutas["GET /api/nutricionistas/NUT001"] = [200, { id: "NUT001", fotoUrl: null }];
 
@@ -186,20 +174,25 @@ describe("modo API: foto del nutricionista", () => {
   });
 });
 
-describe("modo API: contacto", () => {
+describe("API: contacto", () => {
   it("con sesión lo envía a ms-clinica", async () => {
-    entrar("javiera.soto@correo.cl", "Paciente2026!");
+    entrarComo(SESIONES.PACIENTE);
     rutas["POST /api/contactos"] = [201, { id: "CT003" }];
     expect(await registrarContacto({ nombre: "Ana" })).toEqual({ id: "CT003" });
   });
 
-  it("un visitante sin sesión que recibe 401 lo guarda en el navegador (pendiente de integración)", async () => {
-    rutas["POST /api/contactos"] = [401, { status: 401, mensaje: "Debes iniciar sesión." }];
-    const registrar = vi.spyOn(contactosData, "registrar");
+  it("un visitante sin sesión también lo envía a ms-clinica (POST público) y nada queda en el navegador", async () => {
+    rutas["POST /api/contactos"] = [201, { id: "CT004" }];
 
-    await registrarContacto({ nombre: "Ana", correo: "ana@correo.cl", mensaje: "Hola, consulta." });
-
-    expect(registrar).toHaveBeenCalled();
+    expect(
+      await registrarContacto({
+        nombre: "Ana",
+        correo: "ana@correo.cl",
+        mensaje: "Hola, consulta.",
+      }),
+    ).toEqual({ id: "CT004" });
+    expect(llamadas()[0].token).toBeUndefined();
+    expect(localStorage.length).toBe(0);
   });
 
   it("un 400 llega con los errores por campo para el formulario", async () => {
@@ -218,8 +211,8 @@ describe("modo API: contacto", () => {
   });
 });
 
-describe("modo API: fichasService", () => {
-  beforeEach(() => entrar("cfuentes@nutrivida.cl", "Nutri2026!"));
+describe("API: fichasService", () => {
+  beforeEach(() => entrarComo(SESIONES.NUTRICIONISTA));
 
   it("listarPacientes pide los del nutricionista con su token", async () => {
     rutas["GET /api/pacientes"] = [200, [FICHA]];
@@ -227,7 +220,7 @@ describe("modo API: fichasService", () => {
     expect(await listarPacientes("NUT001")).toEqual([FICHA]);
     expect(llamadas()[0]).toMatchObject({
       url: "/api/pacientes?nutricionistaId=NUT001",
-      token: `Bearer ${tokenDe("U010")}`,
+      token: `Bearer ${localStorage.getItem("tokenSesion")}`,
     });
   });
 

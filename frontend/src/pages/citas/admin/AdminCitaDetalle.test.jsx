@@ -2,8 +2,15 @@ import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it } from "vitest";
 import AdminCitaDetalle from "./AdminCitaDetalle.jsx";
-import { iniciarSesion } from "../../../auth/auth.js";
-import { cambiarEstado } from "../../../data/citasData.js";
+import { SESIONES, backendCompleto, entrarComo } from "../../../test/apiFalsa.js";
+
+// Microservicios falsos (lecturas + ms-citas con estado). Los datos de prueba se preparan
+// directo en el backend falso, como un INSERT en la base de prueba.
+let ms;
+beforeEach(() => {
+  ms = backendCompleto();
+});
+const cambiarEstado = (...args) => ms.citas.cambiarEstado(...args);
 
 function renderizar(id) {
   render(
@@ -16,7 +23,7 @@ function renderizar(id) {
 }
 
 beforeEach(() => {
-  iniciarSesion("admin@nutrivida.cl", "Admin2026!");
+  entrarComo(SESIONES.ADMIN);
 });
 
 describe("AdminCitaDetalle (S-08)", () => {

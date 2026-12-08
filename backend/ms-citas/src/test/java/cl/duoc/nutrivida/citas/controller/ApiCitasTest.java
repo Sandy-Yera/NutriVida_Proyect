@@ -35,7 +35,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 /**
  * R7 y R10: la API completa de ms-citas sobre H2, con las semillas de ms-clinica y ms-usuarios
- * (modo auto sin URL) y la seguridad real: JWT, @PreAuthorize y reglas de dueño. Cada prueba
+ * (dobles de prueba de DoblesDePrueba) y la seguridad real: JWT, @PreAuthorize y reglas de dueño. Cada prueba
  * parte con la base vacía. Hoy es lunes 16/11/2026 a las 08:00 (ApoyoApi).
  *
  * <p>Agendas de las semillas: NUT001 lunes, miércoles y viernes 09:00-17:00; NUT003 lunes a

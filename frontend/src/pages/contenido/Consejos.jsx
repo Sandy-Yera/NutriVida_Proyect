@@ -6,19 +6,32 @@ import { listarNutricionistas } from "../../services/serviciosService.js";
 
 export default function Consejos() {
   const [carga, setCarga] = useState(null);
+  const [errorCarga, setErrorCarga] = useState("");
 
   useEffect(() => {
     let vigente = true;
-    Promise.all([listarArticulos(), listarNutricionistas()]).then(([articulos, nutricionistas]) => {
-      if (vigente) setCarga({ articulos, nutricionistas });
-    });
+    Promise.all([listarArticulos(), listarNutricionistas()])
+      .then(([articulos, nutricionistas]) => {
+        if (vigente) setCarga({ articulos, nutricionistas });
+      })
+      .catch((error) => {
+        // Sin conexión o 5xx: se informa el error, nunca datos locales.
+        if (vigente) setErrorCarga(error.message);
+      });
     return () => {
       vigente = false;
     };
   }, []);
 
   function contenido() {
-    if (carga === null) return <p role="status">Cargando consejos...</p>;
+    if (carga === null)
+      return errorCarga ? (
+        <p role="alert" className="alert alert-danger">
+          {errorCarga}
+        </p>
+      ) : (
+        <p role="status">Cargando consejos...</p>
+      );
     const { articulos, nutricionistas } = carga;
     if (articulos.length === 0) {
       return (

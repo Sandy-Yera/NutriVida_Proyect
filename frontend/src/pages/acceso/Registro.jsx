@@ -59,7 +59,7 @@ export default function Registro() {
         state: { mensaje: "Cuenta creada. Ya puedes solicitar tu primera cita.", tipo: "exito" },
       });
     } catch (error) {
-      // En modo API el 400 puede traer varios campos (errores) y el 409, uno (campo).
+      // El 400 puede traer varios campos (errores) y el 409, uno (campo).
       const delBackend = error.errores ?? (error.campo ? { [error.campo]: error.message } : null);
       if (delBackend) {
         setErrores(delBackend);

@@ -3,10 +3,8 @@ package cl.duoc.nutrivida.citas.client;
 import java.util.Map;
 
 /**
- * ms-usuarios simulado con las semillas de EP2 (frontend/src/data/semillas/usuarios.js): las 9
- * cuentas de EP2, todas activas. Un usuario que no está en las semillas (por ejemplo, un paciente
- * recién registrado en el frontend) queda DESCONOCIDA: las semillas no pueden saber de él, así
- * que no se le niega el acceso.
+ * Doble de prueba de ms-usuarios con las 9 cuentas activas de EP2. Un usuario que no está en la
+ * lista queda DESCONOCIDA. Solo existe en src/test: la app siempre llama a ms-usuarios por HTTP.
  */
 public class UsuariosSimulado implements UsuariosClient {
 

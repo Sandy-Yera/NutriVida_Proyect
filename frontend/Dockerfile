@@ -5,11 +5,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-# Modo dual: en Docker, por defecto, los services llaman a la API (VITE_API_MODE=api).
-# Las variables VITE_ se leen al compilar, por eso van como ARG y no al arrancar el contenedor.
-ARG VITE_API_MODE=api
-ENV VITE_API_MODE=$VITE_API_MODE \
-    VITE_API_URL=
+# Las variables VITE_ se leen al compilar. Vacío = mismo origen: Nginx reparte /api a cada
+# microservicio (nginx.conf).
+ENV VITE_API_URL=
 RUN npm run build
 
 # Etapa 2 (runtime): Nginx sirve los archivos estáticos y hace de proxy hacia /api.

@@ -8,7 +8,8 @@ import { obtenerPago } from "../../services/pagosService.js";
 import { obtenerNutricionista, obtenerServicio } from "../../services/serviciosService.js";
 
 // RN-22: "Solicitud enviada. La clínica confirmará tu hora." con el resumen y el pago.
-// RN-24: el paciente solo ve sus propias citas; otra cita se trata como inexistente.
+// RN-24: el paciente solo ve sus propias citas; otra cita (403) se trata como inexistente. Si
+// el backend no responde, se muestra el error en vez de quedar cargando.
 export default function PagoExitoso() {
   const { citaId } = useParams();
   const [sesion] = useState(() => obtenerSesion());
@@ -16,18 +17,23 @@ export default function PagoExitoso() {
 
   useEffect(() => {
     let vigente = true;
-    obtenerCita(citaId).then(async (cita) => {
-      if (!cita || cita.pacienteId !== sesion?.id) {
-        if (vigente) setDatos({ cita: null });
-        return;
-      }
-      const [servicio, nutricionista, pago] = await Promise.all([
-        obtenerServicio(cita.servicioCodigo),
-        obtenerNutricionista(cita.nutricionistaId),
-        obtenerPago(cita.pagoId),
-      ]);
-      if (vigente) setDatos({ cita, servicio, nutricionista, pago });
-    });
+    obtenerCita(citaId)
+      .then(async (cita) => {
+        if (!cita || cita.pacienteId !== sesion?.id) {
+          if (vigente) setDatos({ cita: null });
+          return;
+        }
+        const [servicio, nutricionista, pago] = await Promise.all([
+          obtenerServicio(cita.servicioCodigo),
+          obtenerNutricionista(cita.nutricionistaId),
+          obtenerPago(cita.pagoId),
+        ]);
+        if (vigente) setDatos({ cita, servicio, nutricionista, pago });
+      })
+      .catch((error) => {
+        if (!vigente) return;
+        setDatos([403, 404].includes(error.estado) ? { cita: null } : { error: error.message });
+      });
     return () => {
       vigente = false;
     };
@@ -37,6 +43,17 @@ export default function PagoExitoso() {
     return (
       <section className="container py-4">
         <p role="status">Cargando tu solicitud...</p>
+      </section>
+    );
+  }
+
+  if (datos.error) {
+    return (
+      <section className="container py-4">
+        <h1>Solicitud</h1>
+        <p role="alert" className="alert alert-danger">
+          {datos.error}
+        </p>
       </section>
     );
   }

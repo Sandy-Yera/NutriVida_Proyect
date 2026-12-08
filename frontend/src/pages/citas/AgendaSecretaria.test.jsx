@@ -2,9 +2,19 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AgendaSecretaria from "./AgendaSecretaria.jsx";
-import { iniciarSesion } from "../../auth/auth.js";
-import { cambiarEstado, crear as crearCita, obtener as obtenerCita } from "../../data/citasData.js";
-import { crear as crearPago, obtener as obtenerPago } from "../../data/pagosData.js";
+import { SESIONES, backendCompleto, entrarComo } from "../../test/apiFalsa.js";
+
+// Microservicios falsos (lecturas + ms-citas con estado). Los datos de prueba se preparan
+// directo en el backend falso, como un INSERT en la base de prueba.
+let ms;
+beforeEach(() => {
+  ms = backendCompleto();
+});
+const cambiarEstado = (...args) => ms.citas.cambiarEstado(...args);
+const crearCita = (...args) => ms.citas.crear(...args);
+const obtenerCita = (...args) => ms.citas.obtener(...args);
+const crearPago = (...args) => ms.pagos.crear(...args);
+const obtenerPago = (...args) => ms.pagos.obtener(...args);
 
 // Hoy fingido: lunes 7 de enero de 2030, 08:00 (solo Date). Rodrigo no atiende los lunes.
 function cita(datos) {
@@ -46,7 +56,7 @@ beforeEach(() => {
   });
   confirmadaJaviera = cita({ pacienteId: "U100", nutricionistaId: "NUT001", hora: "10:00" });
   cambiarEstado(confirmadaJaviera.id, "CONFIRMADA", "U002");
-  iniciarSesion("recepcion@nutrivida.cl", "Recepcion2026!");
+  entrarComo(SESIONES.SECRETARIA);
 });
 
 afterEach(() => {

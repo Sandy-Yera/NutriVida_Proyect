@@ -12,12 +12,18 @@ import { formatearPrecio } from "../../utils/formato.js";
 export default function DetalleServicio() {
   const { codigo } = useParams();
   const [carga, setCarga] = useState(null);
+  const [errorCarga, setErrorCarga] = useState("");
 
   useEffect(() => {
     let vigente = true;
-    obtenerServicio(codigo).then((servicio) => {
-      if (vigente) setCarga({ codigo, servicio });
-    });
+    obtenerServicio(codigo)
+      .then((servicio) => {
+        if (vigente) setCarga({ codigo, servicio });
+      })
+      .catch((error) => {
+        // Sin conexión o 5xx: se informa el error, nunca datos locales.
+        if (vigente) setErrorCarga(error.message);
+      });
     return () => {
       vigente = false;
     };
@@ -26,7 +32,13 @@ export default function DetalleServicio() {
   if (carga === null || carga.codigo !== codigo) {
     return (
       <section className="container py-4">
-        <p role="status">Cargando servicio...</p>
+        {errorCarga ? (
+          <p role="alert" className="alert alert-danger">
+            {errorCarga}
+          </p>
+        ) : (
+          <p role="status">Cargando servicio...</p>
+        )}
       </section>
     );
   }

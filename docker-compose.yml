@@ -1,4 +1,4 @@
-# NutriVida completo en Docker: MySQL 8 + 3 microservicios + frontend con Nginx (proxy de /api).
+# NutriVida completo en Docker: MySQL 8.4 (única base) + 3 microservicios + frontend con Nginx (proxy de /api).
 # Funciona igual en Windows, macOS y Linux. Solo requiere Docker (Docker Desktop en Windows/macOS).
 #
 #   .\scripts\levantar.ps1  (Windows)  o  ./scripts/levantar.sh  (Linux, macOS, Git Bash): todo en un paso
@@ -22,7 +22,6 @@ x-microservicio: &microservicio
     mysql:
       condition: service_healthy
   environment: &entorno
-    SPRING_PROFILES_ACTIVE: mysql
     DB_HOST: mysql          # nombre del servicio en la red de Docker, no "localhost"
     DB_PORT: "3306"         # puerto dentro de la red de Docker
     DB_USER: ${DB_USER:-nutrivida}
@@ -75,13 +74,11 @@ services:
       <<: *entorno
       # ms-citas pide a ms-clinica el horario del nutricionista y la duración del servicio.
       NUTRIVIDA_CLINICA_URL: http://ms-clinica:8083
-      # http: solo ms-clinica (503 si no responde). auto sigue disponible en el .env (ver .env.example).
-      NUTRIVIDA_CLINICA_MODO: ${NUTRIVIDA_CLINICA_MODO:-http}
+      # Solo HTTP: si ms-clinica no responde, ms-citas devuelve 503 (no hay datos de respaldo).
       # R8: en cada petición con token pregunta a ms-usuarios si la cuenta sigue activa (30 s de memoria).
       NUTRIVIDA_USUARIOS_URL: http://ms-usuarios:8081
-      NUTRIVIDA_USUARIOS_MODO: ${NUTRIVIDA_USUARIOS_MODO:-http}
-      # Sin el perfil dev: los tokens los emite el login de ms-usuarios (G-32).
-      SPRING_PROFILES_ACTIVE: ${MS_CITAS_PERFILES:-mysql}
+      # Vacío en la entrega: los tokens los emite el login de ms-usuarios (G-32). "dev" solo para programar.
+      SPRING_PROFILES_ACTIVE: ${MS_CITAS_PERFILES:-}
     ports:
       - "8082:8082"
     # S-40: "healthy" cuando Swagger responde (Spring ya conectó a MySQL y validó el esquema).
@@ -109,10 +106,7 @@ services:
   # Frontend compilado + proxy: el navegador solo habla con este contenedor, que reparte /api/...
   # al microservicio dueño de cada ruta (mismas reglas que vite.config.js). Sin CORS.
   frontend:
-    build:
-      context: ./frontend
-      args:
-        VITE_API_MODE: ${VITE_API_MODE:-api}
+    build: ./frontend
     image: nutrivida/frontend:dev
     restart: unless-stopped
     # S-40: Nginx parte cuando los 3 microservicios ya responden.

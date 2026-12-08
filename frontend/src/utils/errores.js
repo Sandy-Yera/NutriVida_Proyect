@@ -3,8 +3,8 @@
 // (detalle en documentacion/ep3/contrato-backend.md):
 //   { timestamp, status: 409, error: "Conflict", mensaje: "...", ruta: "/api/citas",
 //     errores: { campo: "mensaje" } }   <- "errores" solo si hay campos con error
-// En el frontend ese cuerpo se convierte en un ErrorApi, así la UI no cambia entre el modo
-// local y el modo API: sigue leyendo error.message, error.campo y error.errores.
+// En el frontend ese cuerpo se convierte en un ErrorApi: la UI lee error.message, error.campo
+// y error.errores.
 
 export const CODIGOS = {
   VALIDACION: 400,

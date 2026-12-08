@@ -4,7 +4,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import ServicioFormulario from "./ServicioFormulario.jsx";
 import AdminServicios from "./AdminServicios.jsx";
 import { obtenerServicio } from "../../../services/serviciosService.js";
-import { iniciarSesion } from "../../../auth/auth.js";
+import {
+  SESIONES,
+  backendDeLectura,
+  entrarComo,
+  serviciosConEstado,
+  simularApi,
+} from "../../../test/apiFalsa.js";
 
 function renderizar(ruta) {
   render(
@@ -19,9 +25,10 @@ function renderizar(ruta) {
 }
 
 describe("ServicioFormulario", () => {
-  // Preparación EP3: crear, editar y desactivar servicios exige la sesión del administrador.
+  // Crear, editar y desactivar servicios exige la sesión del administrador (ms-clinica falso).
   beforeEach(() => {
-    iniciarSesion("admin@nutrivida.cl", "Admin2026!");
+    entrarComo(SESIONES.ADMIN);
+    simularApi({ ...backendDeLectura(), ...serviciosConEstado() });
   });
 
   it("edita el precio y vuelve al listado con el aviso", async () => {

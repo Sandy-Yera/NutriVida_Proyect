@@ -92,12 +92,9 @@ Todo se configura con el archivo `.env` de la raíz, que se crea desde [`.env.ex
 | `JWT_SECRET` | Texto aleatorio de 32 caracteres o más (lo genera `levantar`) | Firma y validación del JWT. El mismo en los 3 servicios |
 | `MYSQL_ROOT_PASSWORD`, `DB_USER`, `DB_PASSWORD`, `DB_PORT` | `root_dev`, `nutrivida`, `nutrivida_dev`, `3306` | MySQL del `docker-compose.yml` (credenciales de desarrollo) |
 | `WEB_PORT` | `8080` | Puerto de la app (Nginx) |
-| `NUTRIVIDA_USUARIOS_MODO` | `http` | ms-citas consulta a ms-usuarios si la cuenta sigue activa (`auto` y `simulado` quedan para programar) |
-| `NUTRIVIDA_CLINICA_MODO` | `http` | ms-citas pide servicios y horarios a ms-clinica |
-| `MS_CITAS_PERFILES` | `mysql` | Sin el perfil `dev` (`POST /api/dev/token` no existe en la entrega) |
-| `VITE_API_MODE` | `api` | El frontend llama a los microservicios. Sin la variable (Vitest) usa los datos locales de EP2 |
+| `MS_CITAS_PERFILES` | vacío | Sin el perfil `dev` (`POST /api/dev/token` no existe en la entrega) |
 
-Perfiles de Spring: sin perfil, H2 en memoria (para programar y para las pruebas); `mysql`, la base de Docker (`ddl-auto=validate`: si una entidad no calza con su tabla, el servicio no arranca).
+**Una sola base: MySQL 8.4.** Los 3 microservicios se conectan siempre a MySQL (`ddl-auto=validate`: si una entidad no calza con su tabla, el servicio no arranca). No hay perfil de base ni base en memoria: sin MySQL el servicio falla al arrancar. ms-citas pide los datos de ms-clinica y ms-usuarios solo por HTTP; si alguno no responde, devuelve 503 con el JSON común. El frontend siempre llama a los microservicios: no tiene datos locales, y `localStorage`/`sessionStorage` solo guardan la sesión y la reserva en curso del asistente. Si el backend no responde, la vista muestra "No fue posible conectar con el servidor" y la acción no se da por hecha.
 
 ## 5. Pasos para ejecutar
 
@@ -126,15 +123,16 @@ Tarjetas del pago simulado: 4242 4242 4242 4242 (aprobada) y 4000 0000 0000 0002
 
 ## 6. Pruebas de integración realizadas
 
-| Nivel | Qué | Resultado (26-11-2026) |
+| Nivel | Qué | Resultado (02-12-2026) |
 | --- | --- | --- |
-| JUnit + MockMvc (H2, JWT y seguridad reales) | ms-usuarios, ms-citas y ms-clinica: endpoints, matrices 401/403/200/201 por rol, reglas de dueño, formato de error, Mockito en los services | 78 + 156 + 81 pruebas, 0 fallas |
-| Vitest en modo local | Las pantallas y services de EP2 | 490 pruebas, 0 fallas |
-| Vitest en modo API (`fetch` simulado) | `accesoApi.test.js`, `modoApi.test.js`, `clinicaApi.test.js`, `PagoApi.test.jsx`: rutas por rol, login real, 401 → `/login`, 403 sin cerrar sesión | Incluidas en las 490 |
+| JUnit + MockMvc (JWT y seguridad reales) | ms-usuarios, ms-citas y ms-clinica: endpoints, matrices 401/403/200/201 por rol, reglas de dueño, formato de error, Mockito en los services. Usan H2 de `src/test` solo para correr rápido | 78 + 148 + 81 pruebas, 0 fallas |
+| `PersistenciaMysqlIT` (MySQL 8.4 real, Testcontainers) | Una por servicio: crea, edita y elimina por la API (cuenta, cita, servicio y contacto) y comprueba cada paso con SQL directo a la tabla, con los `database/*.sql` y `ddl-auto=validate` | 3 pruebas, 0 fallas (`mvnw verify`) |
+| Vitest (los services contra un backend falso de `src/test/apiFalsa.js`) | Pantallas y services: rutas por rol, login real, 401 → `/login`, 403 sin cerrar sesión, y con el backend apagado el error se informa (no hay datos locales) | 363 pruebas, 0 fallas |
+| Prueba de persistencia del EFT | `scripts/probar-persistencia.ps1` (o `.sh`) contra Docker: login con una cuenta de la base, crear, `SELECT`, editar, detener front y back, reiniciar MySQL, levantar y el registro sigue, eliminar y `SELECT` vacío, y con ms-clinica apagado la API responde 503 | `VEREDICTO: PASA` |
 | Contenedores | `ddl-auto=validate` contra MySQL, healthchecks, ms-citas en modo `http` con ms-usuarios y ms-clinica, login HS256, `POST /api/dev/token` → 404, contacto anónimo 201, tildes de las semillas. `verificar.ps1` repite el humo con el login real (crear cita, 409, 402, 403, cancelar con reembolso, eliminar, POST por el proxy con `Origin`) | Verificado con peticiones por Nginx; `verificar.ps1` se corre antes de grabar el video |
 | Recorrido en el navegador | Login, F5 con `/me`, ruta de otro rol, token vencido e inválido, CRUD de usuarios, Mis citas sin perfil `dev`, contacto anónimo | Sin errores |
 
-Cómo repetirlas: `.\scripts\verificar.ps1` (todo) o `.\scripts\verificar.ps1 -Solo backend|frontend|docker`.
+Cómo repetirlas: `.\scripts\verificar.ps1` (todo) o `.\scripts\verificar.ps1 -Solo backend|frontend|docker`; desde Linux, macOS o Git Bash, `./scripts/verificar.sh`. La persistencia: `.\scripts\probar-persistencia.ps1` con los contenedores arriba. El CI (`.github/workflows/ci.yml`) corre `mvnw verify` de los 3 servicios y Vitest, lint y build en cada PR.
 
 ## 7. Documentos relacionados
 

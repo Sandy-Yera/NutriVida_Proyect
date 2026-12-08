@@ -12,13 +12,9 @@ import java.util.stream.Collectors;
  * duración, el precio y la modalidad de cada servicio. ms-citas no guarda una copia de esos
  * datos, porque su dueño es ms-clinica (no hay claves foráneas entre esquemas, contrato §1).
  *
- * <p>Tres implementaciones, y ClinicaConfig elige una según NUTRIVIDA_CLINICA_MODO:
- * <ul>
- *   <li>{@link ClinicaHttp}: pide los datos por REST a ms-clinica.</li>
- *   <li>{@link ClinicaSimulada}: las semillas de EP2, sin red (pruebas y plan B si C-31 se atrasa).</li>
- *   <li>{@link ClinicaConRespaldo}: REST y, si ms-clinica no responde, las semillas.</li>
- * </ul>
- * Los services (R7) dependen de esta interfaz y no saben cuál de las tres les tocó.
+ * <p>En la app la implementación es {@link ClinicaHttp} (REST a ms-clinica, 503 si no responde).
+ * Las pruebas usan un doble con las semillas de EP2 (ClinicaSimulada, en src/test). Los services
+ * (R7) dependen de esta interfaz.
  */
 public interface ClinicaClient {
 

@@ -12,12 +12,18 @@ const ENFOQUES = [
 
 export default function Nosotros() {
   const [nutricionistas, setNutricionistas] = useState(null);
+  const [errorCarga, setErrorCarga] = useState("");
 
   useEffect(() => {
     let vigente = true;
-    listarNutricionistas().then((lista) => {
-      if (vigente) setNutricionistas(lista);
-    });
+    listarNutricionistas()
+      .then((lista) => {
+        if (vigente) setNutricionistas(lista);
+      })
+      .catch((error) => {
+        // Sin conexión o 5xx: se informa el error, nunca datos locales.
+        if (vigente) setErrorCarga(error.message);
+      });
     return () => {
       vigente = false;
     };
@@ -62,7 +68,13 @@ export default function Nosotros() {
           Nuestro equipo
         </h2>
         {nutricionistas === null ? (
-          <p role="status">Cargando equipo...</p>
+          errorCarga ? (
+            <p role="alert" className="alert alert-danger">
+              {errorCarga}
+            </p>
+          ) : (
+            <p role="status">Cargando equipo...</p>
+          )
         ) : (
           <div className="row g-3">
             {nutricionistas.map((nutricionista) => (

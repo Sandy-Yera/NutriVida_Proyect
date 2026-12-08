@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import GraficoProgreso from "./GraficoProgreso.jsx";
-import { medicionesSemilla } from "../../data/semillas/fichas.js";
+import { medicionesSemilla } from "../../test/datos/fichas.js";
 
 vi.mock("recharts", async (importOriginal) => {
   const original = await importOriginal();

@@ -156,7 +156,7 @@ class FormatoErrorTest {
     }
 
     @Test
-    @DisplayName("503: ms-usuarios no puede confirmar la cuenta (modo http), con el formato común")
+    @DisplayName("503: ms-usuarios no puede confirmar la cuenta con el formato común")
     void msUsuariosNoResponde() throws Exception {
         given(usuarios.estado("U901")).willThrow(new UsuariosNoDisponibleException("caído", false, null));
         pedir(token("U901", "PACIENTE"), "/api/citas/mias")
@@ -208,7 +208,7 @@ class FormatoErrorTest {
     }
 
     @Test
-    @DisplayName("503 cuando ms-clinica no responde en modo http")
+    @DisplayName("503 cuando ms-clinica no responde")
     void msClinicaNoResponde() throws Exception {
         doThrow(new cl.duoc.nutrivida.citas.client.ClinicaNoDisponibleException("caído", false, null))
                 .when(clinica).nutricionistas();

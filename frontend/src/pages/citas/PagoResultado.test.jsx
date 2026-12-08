@@ -1,9 +1,15 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import PagoError from "./PagoError.jsx";
 import PagoExitoso from "./PagoExitoso.jsx";
-import { iniciarSesion } from "../../auth/auth.js";
+import { SESIONES, backendCompleto, entrarComo } from "../../test/apiFalsa.js";
+
+// Microservicios falsos (lecturas + ms-citas con estado). Los datos de prueba se preparan
+// directo en el backend falso, como un INSERT en la base de prueba.
+beforeEach(() => {
+  backendCompleto();
+});
 
 function renderizarExito(citaId) {
   render(
@@ -18,7 +24,7 @@ function renderizarExito(citaId) {
 describe("PagoExitoso (RN-22, RN-24)", () => {
   it("muestra la solicitud enviada con su estado y los 4 últimos dígitos del pago", async () => {
     // C0004 es de Ana Pérez, con el pago P0004 terminado en 4242.
-    iniciarSesion("ana.perez@correo.cl", "Paciente2026!");
+    entrarComo(SESIONES.PACIENTE_102);
     renderizarExito("C0004");
 
     expect(await screen.findByRole("heading", { name: "Solicitud enviada" })).toBeInTheDocument();
@@ -31,7 +37,7 @@ describe("PagoExitoso (RN-22, RN-24)", () => {
   });
 
   it("no muestra la cita de otro paciente", async () => {
-    iniciarSesion("javiera.soto@correo.cl", "Paciente2026!");
+    entrarComo(SESIONES.PACIENTE);
     renderizarExito("C0004");
 
     expect(

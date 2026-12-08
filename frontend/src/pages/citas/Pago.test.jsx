@@ -1,27 +1,29 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Pago from "./Pago.jsx";
-import PagoError from "./PagoError.jsx";
-import { iniciarSesion } from "../../auth/auth.js";
+import SesionExpirada from "../../components/comunes/SesionExpirada.jsx";
 import { guardarReserva } from "../../data/reservaData.js";
 import {
-  crearCita,
   horariosDisponibles,
+  pagarYCrearCita,
   puedeAgendarTeleconsulta,
 } from "../../services/citasService.js";
-import { procesarPago, reembolsarPagoSinCita } from "../../services/pagosService.js";
+import { EVENTO_SESION_EXPIRADA } from "../../services/http.js";
 import { aFechaIso } from "../../utils/formato.js";
+import {
+  SESIONES,
+  backendDeLectura,
+  entrarComo,
+  simularApi,
+  sinServidor,
+} from "../../test/apiFalsa.js";
 
-// S-T4: se simula pagosService para controlar el resultado del pago sin depender del azar ni
-// de los datos guardados. citasService también se simula para fijar las horas libres.
-vi.mock("../../services/pagosService.js", () => ({
-  procesarPago: vi.fn(),
-  reembolsarPagoSinCita: vi.fn(),
-}));
+// R9: Pago.jsx hace una sola llamada (pagarYCrearCita → POST /api/citas): ms-citas valida, cobra
+// y crea la cita en una transacción. El servicio y el nutricionista vienen de ms-clinica (falso).
 vi.mock("../../services/citasService.js", () => ({
-  crearCita: vi.fn(),
   horariosDisponibles: vi.fn(),
+  pagarYCrearCita: vi.fn(),
   puedeAgendarTeleconsulta: vi.fn(),
 }));
 
@@ -31,7 +33,6 @@ function fechaEnDiezDias() {
   return aFechaIso(dia);
 }
 
-// Ana Pérez pide una primera consulta (CN001, $35.000) con Daniela.
 const reserva = {
   servicioCodigo: "CN001",
   nutricionistaId: "NUT003",
@@ -41,12 +42,16 @@ const reserva = {
   paso: 4,
 };
 
+function Error_() {
+  return <p>Pago rechazado: {useLocation().state?.motivo}</p>;
+}
+
 function renderizar() {
   render(
     <MemoryRouter initialEntries={["/citas/pago"]}>
       <Routes>
         <Route path="/citas/pago" element={<Pago />} />
-        <Route path="/citas/pago/error" element={<PagoError />} />
+        <Route path="/citas/pago/error" element={<Error_ />} />
         <Route path="/citas/pago/exito/:citaId" element={<p>Pantalla de éxito</p>} />
         <Route path="/citas/solicitar" element={<p>Pantalla del asistente</p>} />
       </Routes>
@@ -54,145 +59,100 @@ function renderizar() {
   );
 }
 
-function llenarTarjeta(numero) {
-  fireEvent.change(screen.getByLabelText("Nombre del titular"), {
-    target: { value: "Ana Pérez" },
-  });
+async function pagarCon(numero) {
+  await screen.findByLabelText("Número de tarjeta");
+  fireEvent.change(screen.getByLabelText("Nombre del titular"), { target: { value: "Ana Pérez" } });
   fireEvent.change(screen.getByLabelText("Número de tarjeta"), { target: { value: numero } });
   fireEvent.change(screen.getByLabelText("Vencimiento (MM/AA)"), { target: { value: "12/30" } });
   fireEvent.change(screen.getByLabelText("CVV"), { target: { value: "123" } });
+  fireEvent.click(screen.getByRole("button", { name: /Pagar/ }));
 }
-
-const botonPagar = () => screen.getByRole("button", { name: /Pagar|Procesando/ });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  iniciarSesion("ana.perez@correo.cl", "Paciente2026!");
+  simularApi(backendDeLectura());
+  entrarComo(SESIONES.PACIENTE_102);
   guardarReserva("U102", reserva);
-  horariosDisponibles.mockResolvedValue(["09:30", "10:00"]);
+  horariosDisponibles.mockResolvedValue(["10:00"]);
   puedeAgendarTeleconsulta.mockResolvedValue(false);
 });
 
-afterEach(() => sessionStorage.clear());
-
-describe("Pago (S-T4)", () => {
-  it("llama una vez a procesarPago con el monto del servicio y, si responde RECHAZADO, navega a /citas/pago/error", async () => {
-    procesarPago.mockResolvedValue({
-      estado: "RECHAZADO",
-      pagoId: "P0006",
-      motivo: "El banco rechazó la tarjeta.",
-    });
-    renderizar();
-
-    await screen.findByLabelText("Número de tarjeta");
-    llenarTarjeta("4000 0000 0000 0002");
-    fireEvent.click(botonPagar());
-
-    expect(
-      await screen.findByRole("heading", { name: "No pudimos procesar el pago" }),
-    ).toBeInTheDocument();
-    expect(procesarPago).toHaveBeenCalledTimes(1);
-    expect(procesarPago).toHaveBeenCalledWith(
-      expect.objectContaining({ monto: 35000, numero: "4000 0000 0000 0002" }),
-    );
-    expect(screen.getByRole("alert")).toHaveTextContent("El banco rechazó la tarjeta.");
-    expect(crearCita).not.toHaveBeenCalled();
-    expect(JSON.parse(sessionStorage.getItem("nv_reserva"))).toMatchObject({ hora: "10:00" });
-  });
+afterEach(() => {
+  sessionStorage.clear();
 });
 
-describe("Pago (S-04)", () => {
-  it("con el pago aprobado crea la cita con su pagoId, borra la reserva y va al éxito (RN-03, RN-22)", async () => {
-    procesarPago.mockResolvedValue({ estado: "APROBADO", pagoId: "P0006", motivo: null });
-    crearCita.mockResolvedValue({ id: "C0006" });
+describe("Pago (R9, S-04)", () => {
+  it("una sola llamada con la reserva y la tarjeta; aprobada → éxito y borra la reserva", async () => {
+    pagarYCrearCita.mockResolvedValue({ aprobado: true, cita: { id: "C0006" } });
     renderizar();
-
-    await screen.findByLabelText("Número de tarjeta");
-    llenarTarjeta("4242 4242 4242 4242");
-    fireEvent.click(botonPagar());
+    await pagarCon("4242 4242 4242 4242");
 
     expect(await screen.findByText("Pantalla de éxito")).toBeInTheDocument();
-    expect(crearCita).toHaveBeenCalledWith({
-      pacienteId: "U102",
-      servicioCodigo: "CN001",
-      nutricionistaId: "NUT003",
-      fecha: reserva.fecha,
-      hora: "10:00",
-      motivo: "Quiero ordenar mi alimentación",
-      pagoId: "P0006",
+    expect(pagarYCrearCita).toHaveBeenCalledTimes(1);
+    expect(pagarYCrearCita).toHaveBeenCalledWith({
+      reserva: expect.objectContaining({ hora: "10:00", servicioCodigo: "CN001" }),
+      tarjeta: expect.objectContaining({ numero: "4242 4242 4242 4242", cvv: "123" }),
     });
     expect(sessionStorage.getItem("nv_reserva")).toBeNull();
   });
 
-  it("muestra el aviso de pago simulado y el monto en el botón (RN-21, RN-23)", async () => {
+  it("402 → pantalla de pago rechazado con el motivo del backend; la reserva se conserva", async () => {
+    pagarYCrearCita.mockResolvedValue({ aprobado: false, motivo: "El banco rechazó la tarjeta." });
+    renderizar();
+    await pagarCon("4000 0000 0000 0002");
+
+    expect(
+      await screen.findByText("Pago rechazado: El banco rechazó la tarjeta."),
+    ).toBeInTheDocument();
+    expect(JSON.parse(sessionStorage.getItem("nv_reserva"))).toMatchObject({ hora: "10:00" });
+  });
+
+  it("un 409 de la hora se muestra arriba del formulario y aclara que no hubo cobro", async () => {
+    const error = new Error("Esa hora no está disponible con este nutricionista. Elige otra.");
+    error.errores = { hora: error.message };
+    pagarYCrearCita.mockRejectedValue(error);
+    renderizar();
+    await pagarCon("4242 4242 4242 4242");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Elige otra. No se hizo ningún cobro.",
+    );
+    expect(screen.getByRole("button", { name: /Pagar/ })).toBeEnabled();
+  });
+
+  it("los errores de la tarjeta del backend van bajo cada campo", async () => {
+    const error = new Error("Revisa los datos de la tarjeta.");
+    error.errores = { vencimiento: "La tarjeta está vencida." };
+    pagarYCrearCita.mockRejectedValue(error);
+    renderizar();
+    await pagarCon("4242 4242 4242 4242");
+
+    expect(await screen.findByText("La tarjeta está vencida.")).toBeInTheDocument();
+  });
+
+  it("muestra el aviso de pago simulado y el monto del servicio en el botón (RN-21, RN-23)", async () => {
     renderizar();
 
     expect(
       await screen.findByText("Pago simulado: no se envían datos a ningún banco."),
     ).toBeInTheDocument();
-    expect(botonPagar()).toHaveTextContent("Pagar $35.000");
+    expect(screen.getByRole("button", { name: /Pagar/ })).toHaveTextContent("Pagar $35.000");
   });
 
-  it("deshabilita el botón mientras procesa (RN-21)", async () => {
-    procesarPago.mockReturnValue(new Promise(() => {}));
+  it("deshabilita el botón mientras ms-citas procesa (RN-21)", async () => {
+    pagarYCrearCita.mockReturnValue(new Promise(() => {}));
     renderizar();
-
-    await screen.findByLabelText("Número de tarjeta");
-    llenarTarjeta("4242 4242 4242 4242");
-    fireEvent.click(botonPagar());
+    await pagarCon("4242 4242 4242 4242");
 
     expect(await screen.findByRole("button", { name: "Procesando pago..." })).toBeDisabled();
   });
 
-  it("no llama al service si la tarjeta no es válida y muestra el error del campo (RN-18)", async () => {
+  it("no llama al backend si la tarjeta no es válida y muestra el error del campo (RN-18)", async () => {
     renderizar();
-
-    await screen.findByLabelText("Número de tarjeta");
-    llenarTarjeta("4242 4242 4242 4241");
-    fireEvent.click(botonPagar());
+    await pagarCon("4242 4242 4242 4241");
 
     expect(screen.getByRole("alert")).toHaveTextContent("no es válido");
-    expect(procesarPago).not.toHaveBeenCalled();
-  });
-
-  it("muestra bajo cada campo los errores que devuelve el service", async () => {
-    const error = new Error("Revisa los datos de la tarjeta.");
-    error.errores = { cvv: "El CVV debe tener 3 dígitos." };
-    procesarPago.mockRejectedValue(error);
-    renderizar();
-
-    await screen.findByLabelText("Número de tarjeta");
-    llenarTarjeta("4242 4242 4242 4242");
-    fireEvent.click(botonPagar());
-
-    expect(await screen.findByText("El CVV debe tener 3 dígitos.")).toBeInTheDocument();
-    expect(botonPagar()).toBeEnabled();
-  });
-
-  it("si la cita no se puede crear tras el pago, reembolsa y lo explica (RN-08, RN-35)", async () => {
-    procesarPago.mockResolvedValue({ estado: "APROBADO", pagoId: "P0006", motivo: null });
-    crearCita.mockRejectedValue(new Error("Esa hora no está disponible con este nutricionista."));
-    renderizar();
-
-    await screen.findByLabelText("Número de tarjeta");
-    llenarTarjeta("4242 4242 4242 4242");
-    fireEvent.click(botonPagar());
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("quedó reembolsado");
-    expect(reembolsarPagoSinCita).toHaveBeenCalledWith("P0006");
-  });
-
-  it("si además el reembolso falla, no dice que se reembolsó", async () => {
-    procesarPago.mockResolvedValue({ estado: "APROBADO", pagoId: "P0006", motivo: null });
-    crearCita.mockRejectedValue(new Error("Esa hora no está disponible con este nutricionista."));
-    reembolsarPagoSinCita.mockRejectedValue(new Error("Sin conexión."));
-    renderizar();
-
-    await screen.findByLabelText("Número de tarjeta");
-    llenarTarjeta("4242 4242 4242 4242");
-    fireEvent.click(botonPagar());
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("llama a la clínica");
+    expect(pagarYCrearCita).not.toHaveBeenCalled();
   });
 
   it("no ofrece pagar si la hora ya no está disponible (RN-10)", async () => {
@@ -207,10 +167,18 @@ describe("Pago (S-04)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Volver a la solicitud" }));
     expect(await screen.findByText("Pantalla del asistente")).toBeInTheDocument();
     expect(JSON.parse(sessionStorage.getItem("nv_reserva"))).toMatchObject({ paso: 3 });
-    expect(procesarPago).not.toHaveBeenCalled();
+    expect(pagarYCrearCita).not.toHaveBeenCalled();
   });
 
-  it("sin una solicitud en curso ofrece ir a solicitar una cita (RN-32)", async () => {
+  it("con ms-clinica apagado informa el error y no ofrece pagar", async () => {
+    sinServidor();
+    renderizar();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/conectar/i);
+    expect(screen.queryByLabelText("Número de tarjeta")).not.toBeInTheDocument();
+  });
+
+  it("sin una solicitud en curso ofrece ir a solicitar una cita (RN-32)", () => {
     sessionStorage.clear();
     renderizar();
 
@@ -219,5 +187,39 @@ describe("Pago (S-04)", () => {
       "href",
       "/citas/solicitar",
     );
+  });
+});
+
+describe("SesionExpirada (R9: 401 → /login)", () => {
+  it("al recibir el aviso de apiFetch lleva a /login recordando de dónde venía", async () => {
+    function Login() {
+      const { state } = useLocation();
+      return (
+        <p>
+          Login desde {state?.desde} · {state?.aviso}
+        </p>
+      );
+    }
+    render(
+      <MemoryRouter initialEntries={["/mis-citas?vista=proximas"]}>
+        <SesionExpirada />
+        <Routes>
+          <Route path="/mis-citas" element={<p>Mis citas</p>} />
+          <Route path="/login" element={<Login />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    window.dispatchEvent(
+      new CustomEvent(EVENTO_SESION_EXPIRADA, {
+        detail: "Tu cuenta está desactivada. Contacta a la clínica.",
+      }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Login desde /mis-citas?vista=proximas · Tu cuenta está desactivada. Contacta a la clínica.",
+      ),
+    ).toBeInTheDocument();
   });
 });

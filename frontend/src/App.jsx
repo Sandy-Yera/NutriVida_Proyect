@@ -6,12 +6,14 @@ import { rutasAcceso, rutasAdminAcceso } from "./rutas/rutasAcceso.jsx";
 import { rutasCitas, rutasAdminCitas } from "./rutas/rutasCitas.jsx";
 import { rutasClinica, rutasAdminClinica } from "./rutas/rutasClinica.jsx";
 import NoEncontrada from "./pages/acceso/NoEncontrada.jsx";
+import AvisoConexion from "./components/comunes/AvisoConexion.jsx";
 import SesionExpirada from "./components/comunes/SesionExpirada.jsx";
 
 export default function App() {
   return (
     <>
       <SesionExpirada />
+      <AvisoConexion />
       <Routes>
         <Route element={<LayoutPrincipal />}>
           {rutasClinica}

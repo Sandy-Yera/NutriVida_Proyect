@@ -23,16 +23,20 @@ function fechaConMayuscula(fecha) {
 export default function Inicio() {
   const navigate = useNavigate();
   const [datos, setDatos] = useState(null);
+  const [errorCarga, setErrorCarga] = useState("");
   const [seleccion, setSeleccion] = useState({ servicio: "", nutricionista: "" });
   const [tipoActivo, setTipoActivo] = useState("CONSULTA");
 
   useEffect(() => {
     let vigente = true;
-    Promise.all([listarServicios(), listarNutricionistas(), proximasHorasLibres(4)]).then(
-      ([servicios, nutricionistas, horas]) => {
+    Promise.all([listarServicios(), listarNutricionistas(), proximasHorasLibres(4)])
+      .then(([servicios, nutricionistas, horas]) => {
         if (vigente) setDatos({ servicios, nutricionistas, horas });
-      },
-    );
+      })
+      .catch((error) => {
+        // Sin conexión o 5xx: se informa el error, nunca datos locales.
+        if (vigente) setErrorCarga(error.message);
+      });
     return () => {
       vigente = false;
     };
@@ -192,9 +196,15 @@ export default function Inicio() {
           className="bg-white border rounded-3 px-3"
         >
           {datos === null ? (
-            <p className="py-3 mb-0" role="status">
-              Cargando servicios...
-            </p>
+            errorCarga ? (
+              <p className="alert alert-danger my-3" role="alert">
+                {errorCarga}
+              </p>
+            ) : (
+              <p className="py-3 mb-0" role="status">
+                Cargando servicios...
+              </p>
+            )
           ) : (
             <ul className="list-unstyled mb-0">
               {serviciosDelTipo.map((servicio) => (

@@ -7,7 +7,7 @@
                 (igual que la imagen). Un servicio sin pruebas se omite con aviso.
   1b. mutantes: PIT (pruebas mutantes) sobre la lógica de cálculo de ms-citas. Falla si sobrevive
                 un mutante que no esté en la lista de equivalentes conocidos.
-  2. frontend : pruebas de Vitest (modo local); deben seguir pasando todas.
+  2. frontend : pruebas de Vitest (los services contra un backend falso); deben pasar todas.
   3. docker   : docker compose up -d --build, recarga SOLO el esquema nutrivida_citas con
                 database/02_citas.sql (no borra el volumen ni toca los otros dos esquemas),
                 espera a ms-citas (Hibernate valida que las entidades calcen con las tablas)
@@ -176,7 +176,7 @@ try {
 
     # ---------------------------------------------------------------- 2. frontend
     if ($Solo -in 'todo', 'frontend') {
-        Write-Host "`n== Frontend: Vitest (modo local)" -ForegroundColor Cyan
+        Write-Host "`n== Frontend: Vitest" -ForegroundColor Cyan
         $front = Join-Path $raiz 'frontend'
         $log = Log 'frontend'
         # Push-Location no cambia el directorio del proceso: npm lo necesita para hallar package.json.
